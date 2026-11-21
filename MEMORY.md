@@ -6,12 +6,14 @@ This file is the small, durable index for delegated work. It is not a combined p
 
 | Field | Value |
 | --- | --- |
-| Task | One-run restoration of six profiles and ten sourced records |
-| Task folder | `docs/agent-work/hosted-content-seed/` |
-| Status | `COMPLETE` |
+| Task | Category and record type management |
+| Task folder | `docs/agent-work/category-record-type-management/` |
+| Status | `IMPLEMENTED_AWAITING_REVIEW` |
 | Implementer | Codex (user-authorized override) |
-| Reviewer | Codex hosting-support session (reviewed supplied runner; did not implement it) |
-| Plan gate | Seed source review and focused checks passed; operator dry-run/readiness/backup creation reported. Explicit operator import remains to be executed and its result checked; no platform-wide launch approval or live import success claimed. |
+| Reviewer | Independent reviewer pending |
+| Plan gate | Local workflow, role, version, public projection, and recovery checks recorded. Independent verification and release approval remain pending. |
+
+Previous hosted content seed task is `COMPLETE` in `docs/agent-work/hosted-content-seed/`. Its gate covered seed source review, focused checks, and reported operator dry-run, readiness, and backup creation. Live import success was not verified by that task.
 
 Previous PM2 production-port task remains `IMPLEMENTED_AWAITING_REVIEW` in `docs/agent-work/pm2-production-ports/`; this seed does not approve its release.
 
