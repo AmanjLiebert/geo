@@ -116,9 +116,10 @@ function UsersDashboardContent() {
       });
 
       if (!res.ok) {
-        const body = (await res.json().catch(() => ({}))) as { message?: string };
-        setInvitationsError(body.message || "You do not have permission to view invitations.");
-        return;
+        if (res.status === 403) {
+          setInvitationsError("You do not have permission to view invitations.");
+          return;
+        }
         setInvitationsError("Could not load invitations. Please try again.");
         return;
       }
@@ -145,7 +146,10 @@ function UsersDashboardContent() {
       });
 
       if (!res.ok) {
-        setUsersError("Could not load users. Please try again.");
+        if (res.status === 403) {
+          setUsersError("You do not have permission to view users.");
+          return;
+        }
         setUsersError("Could not load users. Please try again.");
         return;
       }
@@ -201,7 +205,6 @@ function UsersDashboardContent() {
 
       if (!res.ok) {
         const body = (await res.json().catch(() => ({}))) as {
-          code?: string;
           message?: string | string[];
         };
         const errorMsg = Array.isArray(body.message)
