@@ -308,7 +308,7 @@ public-safe or authorized private response
 ```
 
 - Visitor registration creates only a visitor after verification and abuse controls are ready. Teacher and admin accounts require controlled invitation or explicit protected promotion.
-- Privileged identities use provider-supported MFA and reauthenticate before high-risk permission, security, migration, export, or restricted-location actions.
+- Dashboard actions use a valid session with existing role and permission checks and configured MFA. Maintenance involving migration, export, or restricted locations still requires fresh authentication.
 - Cookie sessions, when used, are secure, HTTP-only, appropriately same-site, rotated, CSRF-protected, and revocable.
 - Authorization is performed after identifier resolution and before returning or mutating the target resource; changing an ID cannot expose another user's saved list, a draft, a protected file, or restricted geometry.
 - Safe audit events include authentication changes, failed authorization, publishing, migrations, exports, restricted-location reads, and security/global configuration changes without copying secrets or protected data into logs.

@@ -42,7 +42,6 @@ export function CategoryEditor({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-  const [needsReauthentication, setNeedsReauthentication] = useState(false);
   const existingImageId = savedImageId;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -54,7 +53,6 @@ export function CategoryEditor({
     setBusy(true);
     setError("");
     setMessage("");
-    setNeedsReauthentication(false);
     try {
       if (image && !rights.trim()) {
         setError("Add the image credit and rights before saving.");
@@ -93,12 +91,6 @@ export function CategoryEditor({
         setMessage("Changes saved and published. They are now live on the public website.");
       } else if (result.state === "draft_saved") {
         setMessage("Draft saved. These changes are not live on the public website.");
-      } else if (
-        result.cause instanceof DashboardApiError &&
-        result.cause.kind === "reauthentication"
-      ) {
-        setNeedsReauthentication(true);
-        setError("Your draft is safe. Confirm your identity to publish these changes.");
       } else if (
         result.cause instanceof DashboardApiError &&
         result.cause.kind === "forbidden"
@@ -201,14 +193,6 @@ export function CategoryEditor({
               </button>
             )}
             <Link href="/dashboard/categories" className={styles.cancelButton}>Cancel</Link>
-            {needsReauthentication && category && (
-              <Link
-                className={styles.secondaryButton}
-                href={`/account?returnTo=${encodeURIComponent(`/dashboard/categories/edit?categoryId=${category.id}`)}`}
-              >
-                Confirm identity
-              </Link>
-            )}
           </div>
         </form>
       </section>

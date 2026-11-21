@@ -56,8 +56,7 @@ Runtime tokens in `frontend/src/app/globals.css` are canonical:
 
 ## Accessibility and states
 
-- When a permitted high-impact action needs a fresh identity confirmation, say exactly that and provide one clear confirmation action that returns the user to their current work. Do not describe this state as missing access.
-- A genuine permission denial must remain distinct from identity confirmation and must not offer a confirmation action that cannot grant permission.
+- Dashboard actions use a valid session and enforce the user's permissions and configured MFA. An expired session requires signing in. Explain permission denials clearly and preserve the draft.
 
 - Minimum interactive target: 44px.
 - Keyboard focus uses the shared ochre/iron high-contrast outline and must never depend on hover.
@@ -108,7 +107,7 @@ The interface must:
 - Hide irrelevant unavailable actions when that improves clarity, but explain a disabled action when the user reasonably expects access.
 - Never rely on interface visibility as authorization; API denial states must be clear and non-destructive.
 - Privileged actions such as publishing, role promotion, and restricted-location access require explicit confirmation and produce automatic audit history behind the scenes.
-- High-risk actions that require reauthentication or multi-factor confirmation must preserve the user's unsaved work and return them to the intended action safely.
+- Preserve unsaved work when a dashboard session expires.
 - Session expiry, revocation, rate limiting, and permission denial use distinct messages; never blame the user or reveal whether another person's protected resource exists.
 
 ## Record type forms
@@ -176,7 +175,7 @@ The interface must:
 
 ## Accounts and security-sensitive states
 
-- Visitor registration plus teacher/admin invitation, sign-in, multi-factor challenge, recovery, reauthentication, and session-expiry screens use the established visual language and avoid a generic identity-provider feel where customization is available.
+- Visitor registration plus teacher/admin invitation, sign-in, multi-factor challenge, recovery, and session-expiry screens use the established visual language and avoid a generic identity-provider feel where customization is available.
 - Public registration always creates a visitor; no signup control may offer teacher or admin.
 - Never expose tokens, provider errors, stack traces, private identifiers, exact restricted locations, or whether a protected resource belongs to another user.
 - Upload interfaces show pending, quarantined, processing, rejected, approved, and failed states. Rejection messages are useful but do not disclose exploitable scanner internals.

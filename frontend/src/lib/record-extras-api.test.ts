@@ -40,7 +40,7 @@ describe("record extras API", () => {
     }
   });
 
-  it("distinguishes required identity confirmation from a real permission denial", async () => {
+  it("handles legacy confirmation errors and plain 403 responses as permission denials", async () => {
     vi.mocked(fetch)
       .mockResolvedValueOnce(
         new Response(
@@ -60,9 +60,9 @@ describe("record extras API", () => {
       );
 
     await expect(requestRecordResource(`/api/v1/records/${recordId}/publish`, "POST")).rejects.toMatchObject({
-      kind: "reauthentication",
+      kind: "forbidden",
       status: 403,
-      message: "Confirm your identity to continue this protected action.",
+      message: "You do not have access to this action.",
     });
     await expect(requestRecordResource(`/api/v1/records/${recordId}/publish`, "POST")).rejects.toMatchObject({
       kind: "forbidden",

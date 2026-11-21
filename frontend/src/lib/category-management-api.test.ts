@@ -242,7 +242,7 @@ describe("category management API", () => {
     expect(fetchMock.mock.calls[1]?.[1]?.method).toBe("POST");
   });
 
-  it("reports that the draft is safe when publication needs identity confirmation", async () => {
+  it("reports draft safe on denied publication", async () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(
@@ -273,7 +273,7 @@ describe("category management API", () => {
 
     expect(result.state).toBe("publication_failed");
     if (result.state === "publication_failed") {
-      expect(result.cause).toMatchObject({ kind: "reauthentication", status: 403 });
+      expect(result.cause).toMatchObject({ kind: "forbidden", status: 403 });
     }
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });

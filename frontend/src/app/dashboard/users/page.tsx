@@ -4,7 +4,6 @@ import {
   AlertTriangle,
   Check,
   Copy,
-  ExternalLink,
   Mail,
   Phone,
   RotateCcw,
@@ -15,7 +14,6 @@ import {
   Users,
   X,
 } from "lucide-react";
-import Link from "next/link";
 import { FormEvent, Suspense, useEffect, useState } from "react";
 import { useAuth } from "@/components/auth-provider";
 import styles from "./page.module.css";
@@ -84,7 +82,6 @@ function UsersDashboardContent() {
   const [invitations, setInvitations] = useState<InvitationItem[]>([]);
   const [invitationsLoading, setInvitationsLoading] = useState(true);
   const [invitationsError, setInvitationsError] = useState<string | null>(null);
-  const [invitationsReauth, setInvitationsReauth] = useState(false);
 
   // Users state
   const [usersList, setUsersList] = useState<UserListItem[]>([]);
@@ -98,7 +95,6 @@ function UsersDashboardContent() {
   const [role, setRole] = useState<"teacher" | "admin">("teacher");
   const [formSubmitting, setFormSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const [formReauth, setFormReauth] = useState(false);
 
   // Success invite link state
   const [newInviteLink, setNewInviteLink] = useState<string | null>(null);
@@ -112,7 +108,6 @@ function UsersDashboardContent() {
   async function loadInvitations(signal?: AbortSignal) {
     setInvitationsLoading(true);
     setInvitationsError(null);
-    setInvitationsReauth(false);
     try {
       const res = await fetch(`${apiBaseUrl}/api/v1/users/invitations?limit=50&offset=0`, {
         credentials: "include",
@@ -121,16 +116,9 @@ function UsersDashboardContent() {
       });
 
       if (!res.ok) {
-        if (res.status === 403) {
-          const body = (await res.json().catch(() => ({}))) as { code?: string; message?: string };
-          if (body.code === "reauthentication_required") {
-            setInvitationsReauth(true);
-            setInvitationsError("Recent identity confirmation is required to manage invitations.");
-            return;
-          }
-          setInvitationsError(body.message || "You do not have permission to view invitations.");
-          return;
-        }
+        const body = (await res.json().catch(() => ({}))) as { message?: string };
+        setInvitationsError(body.message || "You do not have permission to view invitations.");
+        return;
         setInvitationsError("Could not load invitations. Please try again.");
         return;
       }
@@ -157,10 +145,7 @@ function UsersDashboardContent() {
       });
 
       if (!res.ok) {
-        if (res.status === 403) {
-          setUsersError("You do not have permission to view users.");
-          return;
-        }
+        setUsersError("Could not load users. Please try again.");
         setUsersError("Could not load users. Please try again.");
         return;
       }
@@ -196,7 +181,6 @@ function UsersDashboardContent() {
     event.preventDefault();
     setFormSubmitting(true);
     setFormError(null);
-    setFormReauth(false);
 
     const csrf = getCsrfToken();
     try {
@@ -220,11 +204,6 @@ function UsersDashboardContent() {
           code?: string;
           message?: string | string[];
         };
-        if (res.status === 403 && body.code === "reauthentication_required") {
-          setFormReauth(true);
-          setFormError("Recent authentication is required. Please confirm your identity.");
-          return;
-        }
         const errorMsg = Array.isArray(body.message)
           ? body.message.join(", ")
           : body.message || "Failed to create invitation.";
@@ -249,7 +228,6 @@ function UsersDashboardContent() {
   async function handleRevokeInvitation(id: string) {
     setRevokingId(id);
     setInvitationsError(null);
-    setInvitationsReauth(false);
 
     const csrf = getCsrfToken();
     try {
@@ -264,14 +242,8 @@ function UsersDashboardContent() {
 
       if (!res.ok) {
         const body = (await res.json().catch(() => ({}))) as {
-          code?: string;
           message?: string;
         };
-        if (res.status === 403 && body.code === "reauthentication_required") {
-          setInvitationsReauth(true);
-          setInvitationsError("Recent identity confirmation is required to revoke invitations.");
-          return;
-        }
         setInvitationsError(body.message || "Failed to revoke invitation.");
         return;
       }
@@ -445,14 +417,6 @@ function UsersDashboardContent() {
                   <AlertTriangle className={styles.errorIcon} size={20} aria-hidden="true" />
                   <div className={styles.errorContent}>
                     <p className={styles.errorText}>{formError}</p>
-                    {formReauth && (
-                      <Link
-                        href={`/account?returnTo=${encodeURIComponent("/dashboard/users")}`}
-                        className={styles.reauthLink}
-                      >
-                        Confirm identity <ExternalLink size={14} aria-hidden="true" />
-                      </Link>
-                    )}
                   </div>
                 </section>
               </div>
@@ -514,14 +478,6 @@ function UsersDashboardContent() {
               <div className={styles.errorContent}>
                 <h2 className={styles.errorTitle}>Could not load invitations</h2>
                 <p className={styles.errorText}>{invitationsError}</p>
-                {invitationsReauth && (
-                  <Link
-                    href={`/account?returnTo=${encodeURIComponent("/dashboard/users")}`}
-                    className={styles.reauthLink}
-                  >
-                    Confirm identity <ExternalLink size={14} aria-hidden="true" />
-                  </Link>
-                )}
                 <button
                   type="button"
                   onClick={() => loadInvitations()}

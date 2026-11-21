@@ -23,6 +23,8 @@ function createHarness(input?: {
   csrf?: string;
   highRisk?: boolean;
   reauthenticatedAt?: Date;
+  mfaRequired?: boolean;
+  mfaVerifiedAt?: Date | null;
 }) {
   const csrf = input?.csrf ?? 'csrf-token';
   const auth = {
@@ -31,7 +33,7 @@ function createHarness(input?: {
       id: 'session-1',
       csrfTokenHash: hashToken(csrf),
       reauthenticatedAt: input?.reauthenticatedAt ?? new Date(),
-      mfaVerifiedAt: null,
+      mfaVerifiedAt: input?.mfaVerifiedAt ?? null,
     },
   } as AuthContext;
   const request = {
@@ -60,7 +62,7 @@ function createHarness(input?: {
     AUTH_SESSION_COOKIE_NAME: 'gk_session',
     AUTH_CSRF_COOKIE_NAME: 'gk_csrf',
     AUTH_REAUTH_MAX_AGE_SECONDS: 300,
-    AUTH_PRIVILEGED_MFA_REQUIRED: false,
+    AUTH_PRIVILEGED_MFA_REQUIRED: input?.mfaRequired ?? false,
   };
   const config = {
     get: vi.fn((key: keyof Environment) => values[key]),
@@ -108,7 +110,7 @@ describe('deny-by-default access guard', () => {
     await expect(guard.canActivate(context)).rejects.toBeInstanceOf(ForbiddenException);
   });
 
-  it('requires recent authentication for high-risk actions', async () => {
+  it('permits older valid admin sessions for high-risk actions', async () => {
     const { guard, context } = createHarness({
       role: UserRole.ADMIN,
       permissions: [Permission.MANAGE_USERS],
@@ -116,14 +118,36 @@ describe('deny-by-default access guard', () => {
       highRisk: true,
       reauthenticatedAt: new Date(Date.now() - 10 * 60 * 1_000),
     });
+    await expect(guard.canActivate(context)).resolves.toBe(true);
+  });
+
+  it('denies high-risk action when MFA is configured but not verified', async () => {
+    const { guard, context } = createHarness({
+      role: UserRole.ADMIN,
+      permissions: [Permission.MANAGE_USERS],
+      method: 'PATCH',
+      highRisk: true,
+      mfaRequired: true,
+      mfaVerifiedAt: null,
+    });
     try {
       await guard.canActivate(context);
-      throw new Error('Expected high-risk action to require recent authentication.');
+      throw new Error('Expected high-risk action to require MFA.');
     } catch (error) {
       expect(error).toBeInstanceOf(ForbiddenException);
-      expect((error as ForbiddenException).getResponse()).toMatchObject({
-        code: 'reauthentication_required',
-      });
+      expect((error as ForbiddenException).getResponse()).toMatchObject({ code: 'mfa_required' });
     }
+  });
+
+  it('allows high-risk action when MFA is verified', async () => {
+    const { guard, context } = createHarness({
+      role: UserRole.ADMIN,
+      permissions: [Permission.MANAGE_USERS],
+      method: 'PATCH',
+      highRisk: true,
+      mfaRequired: true,
+      mfaVerifiedAt: new Date(),
+    });
+    await expect(guard.canActivate(context)).resolves.toBe(true);
   });
 });

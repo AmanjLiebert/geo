@@ -31,7 +31,6 @@ export default function CategoriesPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-  const [reauthenticationCategoryId, setReauthenticationCategoryId] = useState<string | null>(null);
 
   async function refresh() {
     setLoading(true);
@@ -77,12 +76,7 @@ export default function CategoriesPage() {
     });
   }
 
-  function protectedError(cause: unknown, categoryId: string, fallback: string) {
-    if (cause instanceof DashboardApiError && cause.kind === "reauthentication") {
-      setReauthenticationCategoryId(categoryId);
-      setError("Confirm your identity before changing publication status.");
-      return;
-    }
+  function protectedError(cause: unknown, fallback: string) {
     if (cause instanceof DashboardApiError && cause.kind === "forbidden") {
       setError(cause.message);
       return;
@@ -105,7 +99,7 @@ export default function CategoriesPage() {
       setMessage(`“${item.name}” published.`);
       await refresh();
     } catch (cause) {
-      protectedError(cause, item.id, "The category could not be published. Refresh and try again.");
+      protectedError(cause, "The category could not be published. Refresh and try again.");
     } finally {
       setBusyId(null);
     }
@@ -121,7 +115,7 @@ export default function CategoriesPage() {
       setMessage(`“${item.name}” unpublished.`);
       await refresh();
     } catch (cause) {
-      protectedError(cause, item.id, "The category could not be unpublished. Refresh and try again.");
+      protectedError(cause, "The category could not be unpublished. Refresh and try again.");
     } finally {
       setBusyId(null);
     }
@@ -216,7 +210,6 @@ export default function CategoriesPage() {
               </div>
             </details>
           )}
-          {reauthenticationCategoryId === item.id && <Link className={styles.identityLink} href={`/account?returnTo=${encodeURIComponent(`/dashboard/categories#category-${item.id}`)}`}>Confirm identity</Link>}
         </div>
       </article>
     );

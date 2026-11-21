@@ -15,8 +15,7 @@ are never accepted as application authorization.
 - The session cookie is HTTP-only, secure in production, same-site, revocable, and backed by PostgreSQL.
 - Unsafe authenticated requests require a session-bound CSRF cookie/header pair.
 - The sign-in exchange uses a separate pre-authentication CSRF challenge to prevent login CSRF.
-- High-risk actions require a recent provider authentication; privileged MFA can be required when Firebase Identity
-  Platform MFA is enabled.
+- High-risk actions require configured MFA when Firebase Identity Platform MFA is enabled.
 - Disabling an account or changing its role revokes its active sessions.
 
 ## Roles and invitations
@@ -31,6 +30,6 @@ cannot be demoted or disabled.
 
 ## Audit boundary
 
-Identity linking, invitations, role/status changes, privileged reauthentication failures, and authorization denials
+Identity linking, invitations, role/status changes, and authorization denials
 produce server-side security events. There is deliberately no raw audit-log dashboard. Events exclude credentials,
 tokens, cookies, and protected content.

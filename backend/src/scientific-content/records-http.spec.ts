@@ -1548,7 +1548,7 @@ describe('Records and ScientificStructure HTTP requests and authorization', () =
       }
     });
 
-    it('denies publish and unpublish when privileged authentication is stale', async () => {
+    it('allows category publication changes with an older valid teacher session', async () => {
       for (const endpoint of ['publish', 'unpublish']) {
         const response = await app.inject({
           method: 'POST',
@@ -1556,7 +1556,18 @@ describe('Records and ScientificStructure HTTP requests and authorization', () =
           cookies: { gk_session: 'stale-teacher-session', gk_csrf: validCsrf },
           headers: { 'x-csrf-token': validCsrf },
         });
-        expect(response.statusCode, endpoint).toBe(403);
+        expect(response.statusCode, endpoint).toBe(201);
+        if (endpoint === 'publish') {
+          expect(mockScientificStructureService.publishCategory).toHaveBeenCalledWith(
+            expect.any(String),
+            validCategoryId,
+          );
+        } else {
+          expect(mockScientificStructureService.unpublishCategory).toHaveBeenCalledWith(
+            expect.any(String),
+            validCategoryId,
+          );
+        }
       }
     });
 

@@ -74,7 +74,7 @@ export class AccessGuard implements CanActivate {
       context.getClass(),
     ]);
     if (highRisk) {
-      await this.assertRecentPrivilegedAuthentication(auth, request);
+      await this.assertPrivilegedMfa(auth, request);
     }
 
     return true;
@@ -98,26 +98,23 @@ export class AccessGuard implements CanActivate {
     }
   }
 
-  private async assertRecentPrivilegedAuthentication(
+  private async assertPrivilegedMfa(
     auth: NonNullable<FastifyRequest['auth']>,
     request: FastifyRequest,
   ): Promise<void> {
-    const maxAgeSeconds = this.config.get('AUTH_REAUTH_MAX_AGE_SECONDS', { infer: true });
-    const reauthenticationAge = Date.now() - auth.session.reauthenticatedAt.getTime();
     const mfaRequired = this.config.get('AUTH_PRIVILEGED_MFA_REQUIRED', { infer: true });
-    const recent = reauthenticationAge >= 0 && reauthenticationAge <= maxAgeSeconds * 1_000;
     const mfaSatisfied = !mfaRequired || auth.session.mfaVerifiedAt !== null;
 
-    if (!recent || !mfaSatisfied) {
+    if (!mfaSatisfied) {
       await this.audit.record({
         actorUserId: auth.user.id,
-        action: 'authorization.reauthentication-required',
+        action: 'authorization.mfa-denied',
         targetType: 'route',
         metadata: { method: request.method, route: request.routeOptions.url, mfaRequired },
       });
       throw new ForbiddenException({
-        message: 'Recent authentication is required for this protected action.',
-        code: 'reauthentication_required',
+        message: 'Multi-factor authentication is required for this configured action.',
+        code: 'mfa_required',
       });
     }
   }

@@ -55,7 +55,7 @@
 .readinessPanel { padding: 10px; border-inline-start: 4px solid var(--iron); background: var(--fossil); }
 .readinessPanel h3 { margin: 0; font-size: 14px; }
 .readinessPanel ul { margin: 7px 0 0; padding-inline-start: 18px; font-size: 13px; }
-.identityLink { font-weight: 800; }
+
 
 .statePanel, .error, .success { margin: 0; padding: 14px 16px; border: 2px solid var(--carbon); border-radius: 5px; background: var(--limestone); }
 .statePanel { padding: 28px; box-shadow: 3px 3px 0 var(--carbon); }

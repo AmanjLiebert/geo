@@ -584,20 +584,7 @@
   color: var(--ink-soft);
 }
 
-.reauthLink {
-  margin-top: 6px;
-  width: fit-content;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-family: var(--mono);
-  font-size: 11px;
-  font-weight: 800;
-  text-transform: uppercase;
-  color: var(--carbon);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
+
 
 .emptyState {
   display: flex;
