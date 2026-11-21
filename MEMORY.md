@@ -6,12 +6,14 @@ This file is the small, durable index for delegated work. It is not a combined p
 
 | Field | Value |
 | --- | --- |
-| Task | Category and record type management |
-| Task folder | `docs/agent-work/category-record-type-management/` |
+| Task | Use the signed-in session for dashboard actions |
+| Task folder | `docs/agent-work/session-based-dashboard-actions/` |
 | Status | `IMPLEMENTED_AWAITING_REVIEW` |
-| Implementer | Codex (user-authorized override) |
-| Reviewer | Independent reviewer pending |
-| Plan gate | Local workflow, role, version, public projection, and recovery checks recorded. Independent verification and release approval remain pending. |
+| Implementer | OpenCode and Codex, with user authorization for Codex to finish |
+| Reviewer | Independent review pending |
+| Plan gate | Valid-session actions, role denials, CSRF, MFA, and publication checks require independent verification. |
+
+Previous category and record type management remains `IMPLEMENTED_AWAITING_REVIEW` in `docs/agent-work/category-record-type-management/`. Codex implemented it with user authorization. Local workflow, role, version, public projection, and recovery checks were recorded. Independent verification and release approval remain pending.
 
 Previous hosted content seed task is `COMPLETE` in `docs/agent-work/hosted-content-seed/`. Its gate covered seed source review, focused checks, and reported operator dry-run, readiness, and backup creation. Live import success was not verified by that task.
 
