@@ -16,6 +16,10 @@ export class UpdateRecordDto {
   recordTypeId?: string | null;
 
   @IsOptional()
+  @IsUUID()
+  expectedTemplateVersionId?: string;
+
+  @IsOptional()
   @Transform(({ value }) => normalizeOptionalSlug(value))
   @IsString()
   @MaxLength(160)

@@ -1,10 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 import { CategoryEditor } from "@/components/dashboard/category-management/category-editor";
 import { listManagedCategories, type ManagedCategory } from "@/lib/category-management-api";
 
-export default function NewCategoryPage() {
+function NewCategoryContent() {
+  const searchParams = useSearchParams();
+  const parentId = searchParams.get("parentId");
   const [items, setItems] = useState<ManagedCategory[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -28,5 +32,25 @@ export default function NewCategoryPage() {
 
   if (loading) return <main><p role="status">Loading categories…</p></main>;
   if (error) return <main><p role="alert">{error}</p></main>;
-  return <CategoryEditor mode="create" roots={items.filter((item) => item.parentId === null)} />;
+  const roots = items.filter((item) => item.parentId === null && item.status === "active");
+  const parent = roots.find((item) => item.id === parentId);
+  if (parentId && !parent) {
+    return <main><p role="alert">This parent category is unavailable.</p><Link href="/dashboard/categories">Back to categories</Link></main>;
+  }
+  return (
+    <CategoryEditor
+      key={parentId ?? "root"}
+      mode="create"
+      roots={roots}
+      parent={parent}
+    />
+  );
+}
+
+export default function NewCategoryPage() {
+  return (
+    <Suspense fallback={<main><p role="status">Loading categories…</p></main>}>
+      <NewCategoryContent />
+    </Suspense>
+  );
 }

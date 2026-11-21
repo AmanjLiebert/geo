@@ -343,7 +343,7 @@ export class ScientificStructureService {
         if (!images[0]) throw new BadRequestException('Choose an image uploaded by your account.');
       }
       const types = await manager.query<Array<{ type_id: string; version_id: string }>>(
-        `SELECT rt.id AS type_id, tv.id AS version_id FROM record_types rt JOIN record_templates t ON t.record_type_id = rt.id JOIN template_versions tv ON tv.template_id = t.id AND tv.status = 'active' WHERE rt.stable_key = 'general_geological_record' AND rt.status = 'active'`,
+          `SELECT rt.id AS type_id, tv.id AS version_id FROM record_types rt JOIN record_templates t ON t.record_type_id = rt.id AND t.stable_key = 'general_geological_record_template' JOIN template_versions tv ON tv.template_id = t.id AND tv.status = 'active' WHERE rt.stable_key = 'general_geological_record' AND rt.status = 'active'`,
       );
       if (!types[0]) throw new ConflictException('The general record form is unavailable.');
       await manager.query(
@@ -772,7 +772,9 @@ export class ScientificStructureService {
   async listRecordTypes(categoryId: string, locale: string) {
     const rows = (await this.dataSource.query(
       `
-        SELECT rt.id, rt.stable_key, crt.position, rtt.name, rtt.description,
+        SELECT rt.id, rt.stable_key, crt.position,
+               CASE WHEN $2 = 'en' THEN COALESCE(tv.schema->>'recordTypeName', rtt.name)
+                    ELSE COALESCE(rtt.name, tv.schema->>'recordTypeName') END AS name, rtt.description,
                crt.active_template_version_id
         FROM category_record_types crt
         JOIN categories c ON c.id = crt.category_id AND c.status = 'active'
@@ -784,7 +786,7 @@ export class ScientificStructureService {
           ON t.id = tv.template_id AND t.record_type_id = rt.id AND t.status = 'active'
         LEFT JOIN record_type_translations rtt
           ON rtt.record_type_id = rt.id AND rtt.locale = $2
-        WHERE crt.category_id = $1 AND crt.status = 'active'
+        WHERE crt.category_id = $1 AND crt.status = 'active' AND crt.archived_for_new_records_at IS NULL
           AND (p.id IS NULL OR p.status = 'active')
         ORDER BY crt.position, rt.stable_key
       `,
@@ -819,6 +821,7 @@ export class ScientificStructureService {
         JOIN record_templates t
           ON t.id = tv.template_id AND t.record_type_id = rt.id AND t.status = 'active'
         WHERE crt.category_id = $1 AND crt.record_type_id = $2 AND crt.status = 'active'
+          AND crt.archived_for_new_records_at IS NULL
           AND (p.id IS NULL OR p.status = 'active')
       `,
       [categoryId, recordTypeId],
@@ -843,12 +846,15 @@ export class ScientificStructureService {
   async getTemplateVersion(versionId: string, locale: string) {
     const templateRows = (await this.dataSource.query(
       `
-        SELECT tv.id AS version_id, tv.template_id, t.stable_key, t.name, tv.version, tv.status
+        SELECT tv.id AS version_id, tv.template_id, t.stable_key, t.name, tv.version, tv.status,
+               CASE WHEN $2 = 'en' THEN COALESCE(tv.schema->>'recordTypeName', rtt.name)
+                    ELSE COALESCE(rtt.name, tv.schema->>'recordTypeName') END AS record_type_name
         FROM template_versions tv
         JOIN record_templates t ON t.id = tv.template_id
+        LEFT JOIN record_type_translations rtt ON rtt.record_type_id = t.record_type_id AND rtt.locale = $2
         WHERE tv.id = $1
       `,
-      [versionId],
+      [versionId, locale],
     )) as unknown as Array<{
       version_id: string;
       template_id: string;
@@ -856,6 +862,7 @@ export class ScientificStructureService {
       name: string;
       version: number;
       status: string;
+      record_type_name?: string;
     }>;
     const template = templateRows[0];
     if (!template) {
@@ -867,6 +874,7 @@ export class ScientificStructureService {
       id: template.template_id,
       stableKey: template.stable_key,
       name: template.name,
+      ...(template.record_type_name ? { recordTypeName: template.record_type_name } : {}),
       version: { id: template.version_id, number: template.version, status: template.status },
       fields: fields.map((field) => this.presentField(field, locale)),
     };

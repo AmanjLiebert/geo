@@ -1,13 +1,15 @@
 "use client";
 
-import type { ActiveScientificTemplate } from "@/lib/dashboard-api";
+import type { ActiveScientificTemplate, TemplateField } from "@/lib/dashboard-api";
+import { getFieldOptionLabel } from "./record-editor-utils";
 import styles from "./record-editor.module.css";
 
-function present(value: unknown): string {
+function present(value: unknown, field: TemplateField): string {
   if (value === null || value === undefined || value === "") return "Not added";
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (Array.isArray(value))
-    return value.length ? value.join(", ") : "Not added";
+    return value.length ? value.map((item) => getFieldOptionLabel(field, String(item))).join(", ") : "Not added";
+  if (typeof value === "string" && field.dataType === "choice") return getFieldOptionLabel(field, value);
   return String(value);
 }
 
@@ -47,7 +49,7 @@ export function RecordScientificSummary({
                 {field.label}
                 {field.unit ? ` (${field.unit})` : ""}
               </dt>
-              <dd>{present(attributes[field.stableKey])}</dd>
+              <dd>{present(attributes[field.stableKey], field)}</dd>
             </div>
           ))}
         </dl>

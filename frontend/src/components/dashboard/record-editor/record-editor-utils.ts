@@ -8,6 +8,13 @@ const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const numericPattern = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
 
+export function getFieldOptionLabel(field: TemplateField, option: string): string {
+  const labels = field.validation.optionLabels;
+  if (typeof labels !== "object" || labels === null || !Object.hasOwn(labels, option)) return option;
+  const label = (labels as Record<string, unknown>)[option];
+  return typeof label === "string" ? label : option;
+}
+
 export type NumericParseResult =
   | { success: true; value: number }
   | { success: false; error: string };

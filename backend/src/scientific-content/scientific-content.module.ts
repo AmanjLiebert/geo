@@ -8,15 +8,23 @@ import { PublishingModule } from '../publishing/publishing.module';
 import { MediaModule } from '../media/media.module';
 import { PublicScientificContentController } from './public-scientific-content.controller';
 import { PublicScientificContentService } from './public-scientific-content.service';
+import { CategoryRecordFormsController } from './category-record-forms.controller';
+import { CategoryRecordFormsService } from './category-record-forms.service';
 
 @Module({
   imports: [PublishingModule, MediaModule],
   controllers: [
     ScientificStructureController,
+    CategoryRecordFormsController,
     RecordsController,
     SavedRecordsController,
     PublicScientificContentController,
   ],
-  providers: [ScientificStructureService, RecordsService, PublicScientificContentService],
+  providers: [
+    ScientificStructureService,
+    CategoryRecordFormsService,
+    RecordsService,
+    PublicScientificContentService,
+  ],
 })
 export class ScientificContentModule {}

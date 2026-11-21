@@ -4,7 +4,7 @@
 
 ## Current category-management behavior
 
-Teachers and admins manage category/subcategory drafts through protected NestJS endpoints. PostgreSQL retains stable category identity, unpublished state, private image association, and automatic history. Existing seeded structure is preserved. New categories receive the shared General geological record pairing; custom record types, templates, field definitions, and schema changes remain controlled maintenance. Public discovery reads only published, active structure and records from NestJS through public-safe projections, never dashboard data or mock files.
+Teachers and admins manage category and subcategory drafts through protected NestJS endpoints. PostgreSQL retains stable category identity, unpublished state, private image association, and automatic history. New categories receive the shared General geological record pairing. Teachers and admins can add, revise, and remove category-specific record types and fields. Database schema changes remain controlled maintenance. Public discovery reads published, active structure and records from NestJS through public-safe projections.
 
 Category edits are stored as private draft revisions with append-only history. The live category row, English translation, image, display order, stable ID, and slug remain unchanged until an explicit later publication action. Parent movement is not available in this editing gate, so existing two-level relationships cannot accidentally form cycles.
 
@@ -254,7 +254,7 @@ RecordMedia
 
 The record type is first-class data. It must not be stored only as an unrestricted string or confused with a subcategory.
 
-The starter structure is seeded through reviewed migrations while the geological collection may remain empty. Teachers and admins create, edit, publish, unpublish, archive, and restore category/subcategory content through protected workflows. Stable keys and used template versions retain their meaning. Custom type/template changes remain controlled maintenance. Archived choices disappear from new-record selection but remain resolvable for historical records. A correction must not silently rewrite an existing record's classification. Category moves reject cycles and archived parents; active category/type pairings require a matching active template version.
+The starter structure is seeded through reviewed migrations while the geological collection may remain empty. Teachers and admins create, edit, publish, unpublish, archive, and restore category and subcategory content through protected workflows. They can configure record types and forms per category. Adding the first record type to a grouping category enables entries directly in that category. Form edits create a new version for new entries in that category. Existing records retain their saved version, values, and classification. Removing a choice hides it from new entry while preserving its historical binding and record visibility. Active choices require an active category, type, and matching template version.
 
 ## 5. Identity and permission map
 
@@ -283,7 +283,8 @@ Exactly three application roles exist. They map to fixed, tested permission bund
 | Manage user accounts and the three role assignments | No | No | Yes, simple controls |
 | Manage optional future shop | No | No | Yes, when enabled |
 | Manage category/subcategory content | No | Yes | Yes |
-| Manage custom record types, templates, field definitions, or schema migrations in routine UI | No | No | No |
+| Manage category-specific record types and form fields | No | Yes | Yes |
+| Run schema migrations through the dashboard | No | No | No |
 | Manage custom roles, raw audit logs, or technical settings | No | No | No |
 
 The interface shows only the work relevant to the role, but the API always enforces authorization. Teacher and admin share one scientific workspace. Admin receives a small additional operational area; it is not a technical system console.

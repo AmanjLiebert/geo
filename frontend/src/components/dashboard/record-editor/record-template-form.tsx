@@ -12,6 +12,7 @@ import type { ActiveScientificTemplate } from "@/lib/dashboard-api";
 import {
   formatFieldValueForSubmit,
   formatSlugForSubmit,
+  getFieldOptionLabel,
   sortTemplateFields,
   validateFieldInput,
   validateSlug,
@@ -548,7 +549,7 @@ export function RecordTemplateForm({
                               .filter((o): o is string => typeof o === "string")
                               .map((opt) => (
                                 <option key={opt} value={opt}>
-                                  {opt}
+                                  {getFieldOptionLabel(field, opt)}
                                 </option>
                               ))}
                         </select>
@@ -592,7 +593,7 @@ export function RecordTemplateForm({
                                         disabled={isSaving}
                                       />
                                       <span className={styles.checkboxText}>
-                                        {opt}
+                                        {getFieldOptionLabel(field, opt)}
                                       </span>
                                     </label>
                                   );

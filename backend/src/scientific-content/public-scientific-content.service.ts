@@ -42,6 +42,18 @@ interface PublicFieldRow {
   data_type: string;
   unit: string | null;
   value: unknown;
+  option_labels?: Record<string, string> | null;
+}
+
+function presentFieldValue(field: PublicFieldRow): unknown {
+  const labels = field.option_labels;
+  if (!labels) return field.value;
+  const label = (value: unknown) => {
+    if (typeof value !== 'string' || !Object.hasOwn(labels, value)) return value;
+    const text = labels[value];
+    return typeof text === 'string' ? text : value;
+  };
+  return Array.isArray(field.value) ? field.value.map(label) : label(field.value);
 }
 
 interface PublicLocationRow {
@@ -142,7 +154,8 @@ export class PublicScientificContentService {
        SELECT r.id AS record_id, r.stable_id AS public_id, r.slug,
               t.title, t.summary, t.description,
               c.slug AS category_slug, ct.name AS category_name,
-              rtt.name AS record_type_name,
+              CASE WHEN $1 = 'en' THEN COALESCE(tv.schema->>'recordTypeName', rtt.name)
+                   ELSE rtt.name END AS record_type_name,
               r.published_at, r.updated_at,
               (m.id IS NOT NULL) AS image_ready,
               rm.caption AS image_caption, rm.description AS image_description,
@@ -156,6 +169,7 @@ export class PublicScientificContentService {
        JOIN category_translations ct ON ct.category_id = c.id AND ct.locale = $1
        JOIN record_types rt ON rt.id = r.record_type_id AND rt.status = 'active'
        JOIN record_type_translations rtt ON rtt.record_type_id = rt.id AND rtt.locale = $1
+       LEFT JOIN template_versions tv ON tv.id = r.template_version_id
        LEFT JOIN record_media rm ON rm.record_id = r.id AND rm.is_primary = true
        LEFT JOIN media_assets m ON m.id = rm.media_asset_id
          AND m.media_kind = 'image' AND m.processing_status = 'approved'
@@ -204,7 +218,7 @@ export class PublicScientificContentService {
     const [fields, locations, references, media, relatedRecords] = await Promise.all([
       this.dataSource.query<PublicFieldRow[]>(
         `SELECT COALESCE(fdt.label, fd.stable_key) AS label, fd.data_type, fd.unit,
-                r.attributes -> fd.stable_key AS value
+                r.attributes -> fd.stable_key AS value, fd.validation->'optionLabels' AS option_labels
          FROM scientific_records r
          JOIN field_definitions fd ON fd.template_version_id = r.template_version_id
          LEFT JOIN field_definition_translations fdt
@@ -259,7 +273,8 @@ export class PublicScientificContentService {
                   target_translation.title, target_translation.summary,
                   target_category.slug AS category_slug,
                   target_category_translation.name AS category_name,
-                  target_record_type_translation.name AS record_type_name,
+                  CASE WHEN $1 = 'en' THEN COALESCE(target_template.schema->>'recordTypeName', target_record_type_translation.name)
+                       ELSE target_record_type_translation.name END AS record_type_name,
                   (target_media.id IS NOT NULL) AS image_ready,
                   target_attachment.caption AS image_caption,
                   target_attachment.description AS image_description,
@@ -284,6 +299,7 @@ export class PublicScientificContentService {
            JOIN record_type_translations target_record_type_translation
              ON target_record_type_translation.record_type_id = target_record_type.id
             AND target_record_type_translation.locale = $1
+           LEFT JOIN template_versions target_template ON target_template.id = target.template_version_id
            LEFT JOIN record_media target_attachment
              ON target_attachment.record_id = target.id AND target_attachment.is_primary = true
            LEFT JOIN media_assets target_media
@@ -311,7 +327,7 @@ export class PublicScientificContentService {
         label: field.label,
         dataType: field.data_type,
         unit: field.unit,
-        value: field.value,
+        value: presentFieldValue(field),
       })),
       locations: locations.map((location) => ({
         label: location.label,
@@ -526,7 +542,8 @@ export class PublicScientificContentService {
     return `SELECT r.id AS record_id, r.stable_id AS public_id, r.slug,
                    t.title, t.summary, t.description,
                    c.slug AS category_slug, ct.name AS category_name,
-                   rtt.name AS record_type_name,
+                   CASE WHEN $1 = 'en' THEN COALESCE(tv.schema->>'recordTypeName', rtt.name)
+                        ELSE rtt.name END AS record_type_name,
                    r.published_at, r.updated_at,
                    (m.id IS NOT NULL) AS image_ready,
                    rm.caption AS image_caption, rm.description AS image_description,
@@ -540,6 +557,7 @@ export class PublicScientificContentService {
             JOIN category_translations ct ON ct.category_id = c.id AND ct.locale = $1
             JOIN record_types rt ON rt.id = r.record_type_id AND rt.status = 'active'
             JOIN record_type_translations rtt ON rtt.record_type_id = rt.id AND rtt.locale = $1
+            LEFT JOIN template_versions tv ON tv.id = r.template_version_id
             LEFT JOIN record_media rm ON rm.record_id = r.id AND rm.is_primary = true
             LEFT JOIN media_assets m ON m.id = rm.media_asset_id
               AND m.media_kind = 'image' AND m.processing_status = 'approved'

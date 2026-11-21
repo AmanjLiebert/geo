@@ -158,15 +158,24 @@ export function sanitizeRecordsReturnTo(
 export function buildRecordEditHref(
   recordId: string,
   returnTo?: string | null,
+  created = false,
 ): string {
   const params = new URLSearchParams({ recordId });
   if (returnTo) params.set("returnTo", returnTo);
+  if (created) params.set("created", "1");
   return `${RECORD_LIST_PATH}/edit?${params.toString()}`;
 }
 
-export function buildNewRecordHref(returnTo?: string | null): string {
+export function buildNewRecordHref(
+  returnTo?: string | null,
+  selection?: { categoryId: string; recordTypeId: string },
+): string {
   const params = new URLSearchParams();
   if (returnTo) params.set("returnTo", returnTo);
+  if (selection) {
+    params.set("categoryId", selection.categoryId);
+    params.set("recordTypeId", selection.recordTypeId);
+  }
   const queryString = params.toString();
   return queryString
     ? `${RECORD_LIST_PATH}/new?${queryString}`

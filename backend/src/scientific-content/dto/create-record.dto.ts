@@ -10,6 +10,10 @@ export class CreateRecordDto {
   recordTypeId?: string;
 
   @IsOptional()
+  @IsUUID()
+  expectedTemplateVersionId?: string;
+
+  @IsOptional()
   @IsString()
   @MaxLength(160)
   @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)

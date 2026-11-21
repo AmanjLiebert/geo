@@ -197,6 +197,28 @@
   resize: vertical;
 }
 
+.recordFormList { margin: 0 0 16px; padding: 0; list-style: none; }
+.recordFormList li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--carbon); }
+.recordFormList p { margin: 4px 0 0; }
+.formBuilder { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; gap: 18px; }
+.formPreview { position: sticky; inset-block-start: 20px; }
+.formField { min-inline-size: 0; display: grid; align-content: start; gap: 12px; margin: 0; padding: 12px; border: 1px solid var(--carbon); border-radius: 4px; }
+.formField legend { max-inline-size: 100%; padding-inline: 6px; overflow-wrap: anywhere; font-weight: 800; }
+.form .formCheck, .formChoiceGroup label { display: flex; align-items: center; gap: 8px; }
+.form .formCheck input, .formChoiceGroup input { width: 20px; min-height: 20px; margin: 0; }
+.formButtons { display: flex; flex-wrap: wrap; gap: 8px; }
+.formOptions, .formChoiceGroup { display: grid; justify-items: start; gap: 8px; }
+.formOption { display: grid; width: 100%; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+.formButtons button, .formOptions button { min-height: 44px; padding: 8px 12px; border: 2px solid var(--carbon); border-radius: 4px; background: var(--limestone); color: var(--carbon); font: inherit; font-weight: 750; cursor: pointer; }
+.formButtons button[type="submit"] { background: var(--iron); color: #fff; }
+.formButtons button:disabled, .formOptions button:disabled { opacity: .5; cursor: not-allowed; }
+.formPreview textarea { min-height: 72px; }
+
+@media (max-width: 760px) {
+  .formBuilder { grid-template-columns: minmax(0, 1fr); }
+  .formPreview { position: static; }
+}
+
 .formActions {
   display: flex;
   flex-wrap: wrap;

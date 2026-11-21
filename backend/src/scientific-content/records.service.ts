@@ -263,6 +263,7 @@ export class RecordsService {
           input.categoryId,
           input.recordTypeId,
         );
+        this.assertExpectedTemplate(classification, input.expectedTemplateVersionId);
         if (classification) {
           const fields = await this.loadFields(manager, classification.template_version_id);
           this.assertValidAttributes(fields, attributes, false);
@@ -341,6 +342,7 @@ export class RecordsService {
           classification = null;
         }
 
+        this.assertExpectedTemplate(classification, input.expectedTemplateVersionId);
         const attributes = input.attributes ?? current.attributes;
         if (classification) {
           const fields = await this.loadFields(manager, classification.template_version_id);
@@ -766,7 +768,9 @@ export class RecordsService {
         JOIN record_templates t
           ON t.id = tv.template_id AND t.record_type_id = rt.id AND t.status = 'active'
         WHERE crt.category_id = $1 AND crt.record_type_id = $2 AND crt.status = 'active'
+          AND crt.archived_for_new_records_at IS NULL
           AND (p.id IS NULL OR p.status = 'active')
+        FOR SHARE OF crt
       `,
       [categoryId, recordTypeId],
     )) as unknown as ClassificationRow[];
@@ -776,6 +780,12 @@ export class RecordsService {
       );
     }
     return rows[0];
+  }
+
+  private assertExpectedTemplate(classification: ClassificationRow | null, expected?: string): void {
+    if (expected && classification?.template_version_id !== expected) {
+      throw new ConflictException('The record form changed. Reload the editor before saving.');
+    }
   }
 
   private async loadFields(

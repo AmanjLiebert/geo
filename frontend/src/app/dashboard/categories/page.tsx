@@ -193,6 +193,12 @@ export default function CategoriesPage() {
 
         <div className={styles.rowActions}>
           {actions.canEdit && <Link className={styles.editAction} href={`/dashboard/categories/edit?categoryId=${encodeURIComponent(item.id)}`}>Edit</Link>}
+          {!child && actions.canEdit && (
+            <Link className={styles.structureAction} href={`/dashboard/categories/new?parentId=${encodeURIComponent(item.id)}`} aria-label={`Add subcategory to ${item.name}`}>Add subcategory</Link>
+          )}
+          {actions.canEdit && (
+            <Link className={styles.structureAction} href={`/dashboard/categories/record-types?categoryId=${encodeURIComponent(item.id)}`} aria-label={`Record types in ${item.name}`}>Record types</Link>
+          )}
           {actions.canRestore && <button className={styles.restoreAction} type="button" disabled={busyId === item.id || actions.isRestoreDisabled} onClick={() => void handleArchive(item)}>Restore</button>}
           {hasLifecycleActions && (
             <details className={styles.actionMenu}>

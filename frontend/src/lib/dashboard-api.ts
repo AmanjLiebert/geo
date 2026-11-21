@@ -143,6 +143,7 @@ export type ActiveScientificTemplate = {
   id: string;
   stableKey: string;
   name: string;
+  recordTypeName?: string;
   version: {
     id: string;
     number: number;
@@ -182,6 +183,7 @@ export type ScientificRecordDetail = {
 export type CreateRecordPayload = {
   categoryId?: string;
   recordTypeId?: string;
+  expectedTemplateVersionId?: string;
   slug?: string;
   attributes?: Record<string, unknown>;
 };
@@ -189,6 +191,7 @@ export type CreateRecordPayload = {
 export type UpdateRecordPayload = {
   categoryId?: string | null;
   recordTypeId?: string | null;
+  expectedTemplateVersionId?: string;
   slug?: string | null;
   attributes?: Record<string, unknown>;
 };
@@ -800,12 +803,13 @@ export function validateActiveTemplateResponse(
     );
   }
 
-  const { id, stableKey, name, version, fields } = data;
+  const { id, stableKey, name, recordTypeName, version, fields } = data;
   if (
     typeof id !== "string" ||
     id.trim().length === 0 ||
     typeof stableKey !== "string" ||
     typeof name !== "string" ||
+    (recordTypeName !== undefined && typeof recordTypeName !== "string") ||
     !isRecord(version) ||
     typeof version.id !== "string" ||
     typeof version.number !== "number" ||
@@ -891,6 +895,7 @@ export function validateActiveTemplateResponse(
     id: id.trim(),
     stableKey: stableKey.trim(),
     name: name.trim(),
+    ...(typeof recordTypeName === "string" && { recordTypeName: recordTypeName.trim() }),
     version: {
       id: (version.id as string).trim(),
       number: version.number as number,

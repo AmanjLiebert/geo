@@ -61,11 +61,14 @@ type RecordEditorProps = {
   mode: RecordEditorMode;
   recordId?: string;
   returnTo?: string;
+  initialCategoryId?: string;
+  initialRecordTypeId?: string;
+  recentlyCreated?: boolean;
 };
 
 type RecordContentCountId = "sources" | "location" | "related" | "media";
 
-export function RecordEditor({ mode, recordId, returnTo }: RecordEditorProps) {
+export function RecordEditor({ mode, recordId, returnTo, initialCategoryId, initialRecordTypeId, recentlyCreated }: RecordEditorProps) {
   const router = useRouter();
   const recordsHref = returnTo ?? "/dashboard/records";
   const workspaceHref =
@@ -73,7 +76,8 @@ export function RecordEditor({ mode, recordId, returnTo }: RecordEditorProps) {
       ? recordId
         ? buildRecordEditHref(recordId, returnTo)
         : recordsHref
-      : buildNewRecordHref(returnTo);
+      : buildNewRecordHref(returnTo, initialCategoryId && initialRecordTypeId
+        ? { categoryId: initialCategoryId, recordTypeId: initialRecordTypeId } : undefined);
 
   const [step, setStep] = useState<"structure" | "fields">(
     mode === "create" ? "structure" : "fields",
@@ -115,6 +119,7 @@ export function RecordEditor({ mode, recordId, returnTo }: RecordEditorProps) {
   const [isDirty, setIsDirty] = useState(false);
   const [englishDetailsDirty, setEnglishDetailsDirty] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const [unavailableSelection, setUnavailableSelection] = useState(false);
   const [sectionCounts, setSectionCounts] = useState<
     Partial<Record<RecordContentCountId, number>>
   >({});
@@ -196,6 +201,28 @@ export function RecordEditor({ mode, recordId, returnTo }: RecordEditorProps) {
             // Unclassified draft: open guided classification selector!
             setStep("structure");
           }
+        } else if (initialCategoryId && initialRecordTypeId) {
+          const category = catRes.items.find((item) => item.id === initialCategoryId && item.recordsAllowed);
+          if (category) {
+            const available = await listCategoryRecordTypes(category.id);
+            if (ignore) return;
+            if (available.items.some((item) => item.id === initialRecordTypeId)) {
+              const template = await getActiveTemplate(category.id, initialRecordTypeId);
+              if (ignore) return;
+              setRecordTypes(available.items);
+              setActiveTemplate(template);
+              setSelection({
+                parentCategoryId: category.parentId ?? category.id,
+                categoryId: category.id,
+                isDirectAttachment: category.parentId === null,
+                recordTypeId: initialRecordTypeId,
+              });
+              setStep("fields");
+              setLoading(false);
+              return;
+            }
+          }
+          setUnavailableSelection(true);
         }
 
         setLoading(false);
@@ -220,7 +247,7 @@ export function RecordEditor({ mode, recordId, returnTo }: RecordEditorProps) {
     return () => {
       ignore = true;
     };
-  }, [mode, recordId, reloadKey]);
+  }, [mode, recordId, reloadKey, initialCategoryId, initialRecordTypeId]);
 
   // Handle classification confirmation from Step 1 & 2
   async function handleConfirmStructure(sel: StructureSelection) {
@@ -296,6 +323,7 @@ export function RecordEditor({ mode, recordId, returnTo }: RecordEditorProps) {
         const newRecord = await createRecord({
           categoryId: selection.categoryId,
           recordTypeId: selection.recordTypeId,
+          expectedTemplateVersionId: activeTemplate?.version.id,
           slug: data.slug ?? undefined,
           attributes: data.attributes,
         });
@@ -303,7 +331,7 @@ export function RecordEditor({ mode, recordId, returnTo }: RecordEditorProps) {
         setIsDirty(false);
         setIsSaving(false);
         // Navigate to the saved draft via query-parameter edit route
-        router.push(buildRecordEditHref(newRecord.id, returnTo));
+        router.push(buildRecordEditHref(newRecord.id, returnTo, true));
       } else if (mode === "edit" && recordId) {
         if (isCategoryArchived) {
           throw new DashboardApiError(
@@ -325,6 +353,7 @@ export function RecordEditor({ mode, recordId, returnTo }: RecordEditorProps) {
         ) {
           payload.categoryId = selection.categoryId;
           payload.recordTypeId = selection.recordTypeId;
+          payload.expectedTemplateVersionId = activeTemplate?.version.id;
         }
 
         const updated = await updateRecord(recordId, payload);
@@ -367,7 +396,7 @@ export function RecordEditor({ mode, recordId, returnTo }: RecordEditorProps) {
     : (selectedCat?.name ?? null);
 
   const recordTypeName =
-    selectedRt?.name ?? activeTemplate?.name ?? "Selected Record Type";
+    activeTemplate?.recordTypeName ?? selectedRt?.name ?? activeTemplate?.name ?? "Selected Record Type";
 
   const isNonEditable =
     recordDetail !== null &&
@@ -482,6 +511,17 @@ export function RecordEditor({ mode, recordId, returnTo }: RecordEditorProps) {
             ? "Choose where this record belongs, then save its scientific fields as a draft."
             : "Build the record one section at a time. Changes stay private until the record is reviewed and published."}
         </p>
+        {mode === "edit" && !loading && !error && recordDetail && selectedCat && selectedRt && (
+          <div>
+            {recentlyCreated && <p role="status">Record saved as a draft.</p>}
+            <Link className={styles.button}
+              href={buildNewRecordHref(returnTo, { categoryId: selectedCat.id, recordTypeId: selectedRt.id })}
+              onClick={(event) => {
+                if ((isDirty || englishDetailsDirty) && !window.confirm("Leave without saving your changes to this record?")) event.preventDefault();
+              }}
+            >Add another record</Link>
+          </div>
+        )}
       </header>
 
       {/* Category archived alert */}
@@ -617,11 +657,10 @@ export function RecordEditor({ mode, recordId, returnTo }: RecordEditorProps) {
 
       {/* Step 1 & 2: Guided Structure Selection (Create mode or Unclassified draft) */}
       {!loading && !error && !isReadOnly && step === "structure" && (
-        <RecordStructureSelector
-          categories={categories}
-          initialSelection={selection}
-          onConfirm={handleConfirmStructure}
-        />
+        <>
+          {unavailableSelection && <p role="status">The previous record type is unavailable for new entries. Choose a category and record type.</p>}
+          <RecordStructureSelector categories={categories} initialSelection={selection} onConfirm={handleConfirmStructure} />
+        </>
       )}
 
       {/* Create mode keeps the generated scientific form focused after classification. */}

@@ -17,14 +17,16 @@ export function CategoryEditor({
   mode,
   category,
   roots,
+  parent,
 }: {
   mode: "create" | "edit";
   category?: ManagedCategory;
   roots: ManagedCategory[];
+  parent?: ManagedCategory;
 }) {
   const router = useRouter();
   const pending = category?.draftRevision;
-  const [parentId, setParentId] = useState("");
+  const [parentId, setParentId] = useState(parent?.id ?? "");
   const [title, setTitle] = useState(pending?.title ?? category?.name ?? "");
   const [summary, setSummary] = useState(pending?.summary ?? category?.summary ?? "");
   const [description, setDescription] = useState(
@@ -63,14 +65,14 @@ export function CategoryEditor({
         : undefined;
 
       if (mode === "create") {
-        await createManagedCategory({
+        const id = await createManagedCategory({
           title: title.trim(),
           summary: summary.trim(),
           description: description.trim(),
           parentId: parentId || undefined,
           imageMediaAssetId: uploadedId,
         });
-        router.push("/dashboard/categories");
+        router.push(`/dashboard/categories#category-${encodeURIComponent(parentId || id)}`);
         return;
       }
 
@@ -124,10 +126,10 @@ export function CategoryEditor({
         ← Back to categories
       </Link>
       <header className={styles.workspaceHeader}>
-        <h1>{mode === "create" ? "Add category" : `Edit ${category?.name ?? "category"}`}</h1>
+        <h1>{mode === "create" ? (parent ? "Add subcategory" : "Add category") : `Edit ${category?.name ?? "category"}`}</h1>
         <p>
           {mode === "create"
-            ? "Create a top-level subject or place a subcategory under an existing subject."
+            ? (parent ? `Add a subcategory under ${parent.name}.` : "Create a top-level subject or place a subcategory under an existing subject.")
             : "Save and publish to update the public website, or keep unfinished work as a private draft."}
         </p>
       </header>
@@ -138,7 +140,7 @@ export function CategoryEditor({
           {mode === "create" && (
             <label>
               Place under
-              <select value={parentId} onChange={(event) => setParentId(event.target.value)}>
+              <select value={parentId} disabled={Boolean(parent)} onChange={(event) => setParentId(event.target.value)}>
                 <option value="">Top-level category</option>
                 {roots
                   .filter((item) => item.status === "active")

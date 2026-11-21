@@ -27,7 +27,7 @@ Phases 1–4 passed development rehearsals, not production launch gates. The pri
 
 ## 2. Active task and authorization
 
-`MEMORY.md` is the only active formal-task pointer. Its task, folder, status, implementer, reviewer, and gate are preserved unchanged. The currently recorded Stage A category-live-edit task is `COMPLETE`; its assignment, implementation report, and verification remain in `docs/agent-work/stage-a-category-live-edits/`.
+`MEMORY.md` is the active formal-task pointer and records the assignment, implementer, reviewer, and release gate. Stage A category live edits were completed in `docs/agent-work/stage-a-category-live-edits/`.
 
 No next feature is activated by this plan. The user authorizes the next bounded task and acceptance gate before implementation. Architecture, performance, documentation, or maintenance work may be authorized between product stages when it reduces measured risk without silently expanding product scope.
 
@@ -89,7 +89,7 @@ Detailed safe-change, performance, testing, release, and definition-of-done rule
 
 These are delivery summaries; normative behavior remains in `MAP.md`, `DESIGN.md`, and the linked topic documents.
 
-- **Categories:** teacher/admin category and subcategory content management is supported. New branches begin unpublished; used structure is archived rather than hard-deleted; stable identity, descendants, bindings, records, revisions, and public URLs are preserved. Custom record types/templates remain controlled maintenance.
+- **Categories:** teachers and admins manage category and subcategory content. New branches begin unpublished, and archived structure retains its stable identity, descendants, bindings, records, revisions, and public URLs. Category-specific record type management and repeat entry follow the permission, historical preservation, and recovery gate in `docs/agent-work/category-record-type-management/`.
 - **Records:** drafts may be unclassified or incomplete. Publication requires allowed active structure, valid pinned template, reviewed English content, applicable evidence and geography checks, approved rights-cleared primary media, and an intentional authorized action. The author may publish a complete scientific record; the actor remains audited.
 - **Published corrections:** editing a published record is an explicit audited unpublish-to-draft transition. Public visibility returns only after the corrected draft passes checks and is intentionally republished.
 - **Scientific catalog:** the starter categories, type pairings, fields, evidence/location policies, and Kurdish/Arabic labels remain provisional until geology/language review. The authoritative proposal and maintenance workflow live in `docs/scientific-structure-maintenance.md`. Never edit an applied migration.

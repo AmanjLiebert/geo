@@ -9,8 +9,10 @@ import styles from "@/components/dashboard/record-editor/record-editor.module.cs
 function NewRecordContent() {
   const searchParams = useSearchParams();
   const returnTo = sanitizeRecordsReturnTo(searchParams.get("returnTo")) ?? undefined;
+  const categoryId = searchParams.get("categoryId") ?? undefined;
+  const recordTypeId = searchParams.get("recordTypeId") ?? undefined;
 
-  return <RecordEditor mode="create" returnTo={returnTo} />;
+  return <RecordEditor key={`${categoryId ?? ""}/${recordTypeId ?? ""}`} mode="create" returnTo={returnTo} initialCategoryId={categoryId} initialRecordTypeId={recordTypeId} />;
 }
 
 export default function NewRecordPage() {

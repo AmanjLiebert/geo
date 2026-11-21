@@ -18,7 +18,11 @@ export function validateAttributes(
 
   for (const field of fields) {
     const value = attributes[field.stableKey];
-    const missing = value === undefined || value === null || value === '';
+    const missing =
+      value === undefined ||
+      value === null ||
+      value === '' ||
+      (field.dataType === FieldDataType.MULTI_CHOICE && Array.isArray(value) && value.length === 0);
     if (missing) {
       if (requireComplete && field.required && field.status === 'active') {
         issues.push({

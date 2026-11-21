@@ -4,7 +4,7 @@
 
 ## Current category-management experience
 
-The teacher/admin scientific workspace includes simple category and subcategory creation, unpublished draft editing, publication/unpublication, and confirmed archive/restore with preserved records. New branches begin unpublished and receive a General geological record choice automatically. Custom scientific-field-template editing remains unavailable. Keep the established visual language, plain labels, accessible image upload, and obvious draft/removed states. Public Explore shows only published database content through public-safe projections, never showcase records presented as real.
+The teacher/admin scientific workspace includes category and subcategory creation, unpublished draft editing, publication, and confirmed archive and restore. New branches begin unpublished and receive a General geological record choice automatically. Each active category has a Record types action for configuring forms. Public Explore shows published database content through public-safe projections.
 
 ## Product and audience
 
@@ -104,22 +104,22 @@ The interface must:
 - A teacher manages geological records and research, including translations, evidence, locations, media, review, publication, archive, and restore.
 - An admin can do everything a teacher can and receives a small additional area for user activation/invitations, news, managed pages, organization information, and an optional future shop.
 - Teacher and admin use the same scientific workspace. Do not duplicate or complicate the record flow for admin.
-- Category/subcategory creation and later editing/archive are routine teacher/admin dashboard actions. Custom record-type, template, custom-role, raw-audit-log, and technical-setting interfaces are not.
+- Teachers and admins can manage categories, subcategories, their record types, and the fields shown for new records. Dashboard role assignments remain limited to the three fixed roles.
 - Hide irrelevant unavailable actions when that improves clarity, but explain a disabled action when the user reasonably expects access.
 - Never rely on interface visibility as authorization; API denial states must be clear and non-destructive.
 - Privileged actions such as publishing, role promotion, and restricted-location access require explicit confirmation and produce automatic audit history behind the scenes.
 - High-risk actions that require reauthentication or multi-factor confirmation must preserve the user's unsaved work and return them to the intended action safely.
 - Session expiry, revocation, rate limiting, and permission denial use distinct messages; never blame the user or reveal whether another person's protected resource exists.
 
-## Template behavior and controlled maintenance
-
-Templates drive the form but are not edited by teachers or admins in routine use:
+## Record type forms
 
 - Load the correct active template after category, subcategory, and record type are chosen.
+- Let teachers and admins add, rename, reorder, and remove fields and pick an answer control using plain labels and examples. Show a form preview and mark required fields clearly.
+- Show the affected category and the number of saved records before removing a record type. Existing records keep the form they were saved with.
+- After a record is saved, offer Add another record with the same classification and blank values.
 - Present required fields first and keep advanced fields collapsed until relevant.
 - Use plain scientific labels and help text; hide schema keys, migration controls, and version mechanics from routine users.
-- Centrally maintained changes preserve stable field identity, deprecate used fields instead of erasing values, and preview migration effects outside the normal dashboard.
-- Never imply that a maintenance template update rewrites or republishes existing records.
+- Keep stable field and choice identifiers across label changes. Existing records continue to use their saved form version.
 - Provide a record-level banner when content uses an older template and a reviewed migration is available.
 
 ## Multilingual and bidirectional design
@@ -229,6 +229,6 @@ Dashboard empty states:
 - Explain what can be created, who has permission, and which category/template will be used.
 - Offer a clear “Create first record” action only to authorized users.
 - Show setup problems separately from valid zero-content states.
-- Allow the centrally prepared taxonomy, record types, templates, translations, and evidence policies to be verified during deployment before the first record exists; do not expose their maintenance as routine client work.
+- Verify the starter taxonomy, forms, translations, and evidence policies during deployment before the first record exists. Authorized staff can configure category-specific record forms through the dashboard.
 
 Test fixtures and existing mock content may support development and visual testing, but they must never appear as production scientific data.

@@ -29,6 +29,8 @@ import { RecordsController } from './records.controller';
 import { RecordsService } from './records.service';
 import { ScientificStructureController } from './scientific-structure.controller';
 import { ScientificStructureService } from './scientific-structure.service';
+import { CategoryRecordFormsController } from './category-record-forms.controller';
+import { CategoryRecordFormsService } from './category-record-forms.service';
 
 describe('Records and ScientificStructure HTTP requests and authorization', () => {
   let app: NestFastifyApplication;
@@ -53,6 +55,7 @@ describe('Records and ScientificStructure HTTP requests and authorization', () =
   };
 
   const mockResearchService = { list: vi.fn() };
+  const mockRecordForms = { list: vi.fn(), create: vi.fn(), edit: vi.fn(), archive: vi.fn() };
   const mockTrustService = {
     listReferences: vi.fn(),
     getReference: vi.fn(),
@@ -161,6 +164,7 @@ describe('Records and ScientificStructure HTTP requests and authorization', () =
       controllers: [
         RecordsController,
         ScientificStructureController,
+        CategoryRecordFormsController,
         ResearchController,
         ScientificTrustController,
         MediaController,
@@ -171,6 +175,7 @@ describe('Records and ScientificStructure HTTP requests and authorization', () =
         { provide: ScientificTrustService, useValue: mockTrustService },
         { provide: MediaService, useValue: mockMediaService },
         { provide: ScientificStructureService, useValue: mockScientificStructureService },
+        { provide: CategoryRecordFormsService, useValue: mockRecordForms },
         { provide: SessionService, useValue: mockSessionService },
         { provide: SecurityAuditService, useValue: mockSecurityAuditService },
         { provide: ConfigService, useValue: mockConfigService },
@@ -1251,6 +1256,48 @@ describe('Records and ScientificStructure HTTP requests and authorization', () =
         });
         expect(response.statusCode).toBe(400);
       }
+    });
+  });
+
+  describe('category record form management', () => {
+    const path = `/api/v1/scientific-structure/categories/${validCategoryId}/record-types`;
+    const form = {
+      name: 'Spring survey',
+      fields: [{ label: 'Number of springs', dataType: 'integer', required: true, options: [] }],
+    };
+
+    it.each(['teacher', 'admin'])('allows %s to list, create, edit, and remove record types', async (role) => {
+      const result = { id: validRecordTypeId, versionId: validRecordId };
+      mockRecordForms.list.mockResolvedValue({ items: [] });
+      mockRecordForms.create.mockResolvedValue(result);
+      mockRecordForms.edit.mockResolvedValue(result);
+      mockRecordForms.archive.mockResolvedValue({ id: validRecordTypeId, archived: true });
+      const options = { cookies: { gk_session: `${role}-session`, gk_csrf: validCsrf }, headers: { 'x-csrf-token': validCsrf } };
+      expect((await app.inject({ ...options, method: 'GET', url: `${path}/manage` })).statusCode).toBe(200);
+      expect((await app.inject({ ...options, method: 'POST', url: path, payload: form })).statusCode).toBe(201);
+      expect((await app.inject({ ...options, method: 'PATCH', url: `${path}/${validRecordTypeId}`, payload: { ...form, expectedVersionId: validRecordId } })).statusCode).toBe(200);
+      expect((await app.inject({ ...options, method: 'POST', url: `${path}/${validRecordTypeId}/archive`, payload: { expectedVersionId: validRecordId, expectedRecordCount: 0 } })).statusCode).toBe(201);
+      expect(mockRecordForms.create).toHaveBeenCalledWith(`${role}-1`, validCategoryId, expect.objectContaining(form));
+    });
+
+    it('denies visitors, signed-out users, and submissions without CSRF', async () => {
+      const visitor = { cookies: { gk_session: 'visitor-session', gk_csrf: validCsrf }, headers: { 'x-csrf-token': validCsrf } };
+      expect((await app.inject({ ...visitor, method: 'GET', url: `${path}/manage` })).statusCode).toBe(403);
+      expect((await app.inject({ ...visitor, method: 'POST', url: path, payload: form })).statusCode).toBe(403);
+      expect((await app.inject({ method: 'POST', url: path, payload: form })).statusCode).toBe(401);
+      expect((await app.inject({ method: 'POST', url: path, payload: form, cookies: { gk_session: 'teacher-session' } })).statusCode).toBe(403);
+      expect(mockRecordForms.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects unsupported nested field types and unexpected properties before saving', async () => {
+      for (const field of [{ ...form.fields[0], dataType: 'sql' }, { ...form.fields[0], filterable: true }, null]) {
+        const response = await app.inject({
+          method: 'POST', url: path, payload: { ...form, fields: [field] },
+          cookies: { gk_session: 'teacher-session', gk_csrf: validCsrf }, headers: { 'x-csrf-token': validCsrf },
+        });
+        expect(response.statusCode).toBe(400);
+      }
+      expect(mockRecordForms.create).not.toHaveBeenCalled();
     });
   });
 

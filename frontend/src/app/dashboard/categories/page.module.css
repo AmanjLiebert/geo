@@ -39,7 +39,8 @@
 .quietState, .needsState { color: var(--iron); }
 .readyState { color: var(--shale); }
 
-.rowActions { grid-area: actions; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.rowActions { grid-area: actions; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.structureAction { min-height: 40px; display: inline-flex; align-items: center; padding: 6px 9px; color: var(--shale); font-weight: 800; }
 .editAction, .restoreAction { min-width: 72px; min-height: 40px; padding: 7px 11px; background: var(--shale); font-family: inherit; text-transform: none; }
 .restoreAction { cursor: pointer; }
 .restoreAction:disabled { opacity: .48; cursor: not-allowed; }

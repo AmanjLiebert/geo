@@ -11,7 +11,7 @@ function EditRecordContent() {
   const recordId = searchParams.get("recordId") ?? undefined;
   const returnTo = sanitizeRecordsReturnTo(searchParams.get("returnTo")) ?? undefined;
 
-  return <RecordEditor mode="edit" recordId={recordId} returnTo={returnTo} />;
+  return <RecordEditor mode="edit" recordId={recordId} returnTo={returnTo} recentlyCreated={searchParams.get("created") === "1"} />;
 }
 
 export default function EditRecordPage() {

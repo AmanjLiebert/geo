@@ -178,9 +178,10 @@ export async function saveCategoryEdit(
   }
 }
 
-export async function createManagedCategory(input: { title: string; summary: string; description: string; parentId?: string; imageMediaAssetId?: string }): Promise<void> {
+export async function createManagedCategory(input: { title: string; summary: string; description: string; parentId?: string; imageMediaAssetId?: string }): Promise<string> {
   const result = await requestRecordResource("/api/v1/scientific-structure/categories", "POST", input);
   if (!object(result) || typeof result.id !== "string" || result.publicationStatus !== "draft") throw new DashboardApiError("The category could not be confirmed.", 200, "server");
+  return result.id;
 }
 
 export async function uploadCategoryImage(file: File, rightsStatement: string): Promise<string> {
