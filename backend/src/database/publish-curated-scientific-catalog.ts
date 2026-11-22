@@ -16,7 +16,7 @@ interface RecordStateRow {
   status: ScientificRecordStatus;
 }
 
-interface ReviewerRow {
+interface PublisherRow {
   id: string;
 }
 
@@ -56,7 +56,7 @@ async function publishCuratedCatalog(): Promise<void> {
     const ownerUserId = states[0]?.owner_user_id;
     if (!ownerUserId) throw new Error('The curated record owner is unavailable.');
 
-    const reviewer = await loadIndependentReviewer(ownerUserId);
+    const publisher = await loadActivePublisher(ownerUserId);
     const references = await loadReferenceStates(referenceIds);
     if (references.length !== referenceIds.length) {
       throw new Error(
@@ -70,7 +70,7 @@ async function publishCuratedCatalog(): Promise<void> {
     const pending = states.length - published;
     if (isDryRun) {
       process.stdout.write(
-        `Dry run passed: ${published} already published, ${pending} pending, independent reviewer available; no changes made.\n`,
+        `Dry run passed: ${published} already published, ${pending} pending, authorized owner available.\n`,
       );
       return;
     }
@@ -93,10 +93,14 @@ async function publishCuratedCatalog(): Promise<void> {
 
       let currentStatus = state.status;
       if (!metadataMatches && currentStatus === ScientificRecordStatus.PUBLISHED) {
-        await records.unpublish(reviewer.id, recordId);
+        await records.unpublish(publisher.id, recordId);
         currentStatus = ScientificRecordStatus.DRAFT;
       } else if (!metadataMatches && currentStatus === ScientificRecordStatus.IN_REVIEW) {
-        await records.requestChanges(reviewer.id, recordId, 'Attachment metadata update required.');
+        await records.requestChanges(
+          publisher.id,
+          recordId,
+          'Attachment metadata update required.',
+        );
         currentStatus = ScientificRecordStatus.DRAFT;
       }
 
@@ -123,7 +127,7 @@ async function publishCuratedCatalog(): Promise<void> {
         );
       }
 
-      await records.publish(reviewer.id, recordId);
+      await records.publish(publisher.id, recordId);
     }
 
     const finalStates = await loadRecordStates(recordIds);
@@ -153,18 +157,16 @@ async function loadRecordStates(recordIds: string[]): Promise<RecordStateRow[]> 
   );
 }
 
-async function loadIndependentReviewer(ownerUserId: string): Promise<ReviewerRow> {
-  const reviewers = await appDataSource.query<ReviewerRow[]>(
+async function loadActivePublisher(ownerUserId: string): Promise<PublisherRow> {
+  const [publisher] = await appDataSource.query<PublisherRow[]>(
     `SELECT id FROM users
-     WHERE status = 'active' AND role IN ('teacher', 'admin') AND id <> $1
-     ORDER BY CASE role WHEN 'admin' THEN 0 ELSE 1 END, created_at, id
-     LIMIT 1`,
+     WHERE status = 'active' AND role IN ('teacher', 'admin') AND id = $1`,
     [ownerUserId],
   );
-  if (!reviewers[0]) {
-    throw new Error('A second active teacher or admin is required for independent review.');
+  if (!publisher) {
+    throw new Error('The curated record owner must be an active teacher or admin.');
   }
-  return reviewers[0];
+  return publisher;
 }
 
 async function loadReferenceStates(referenceIds: string[]): Promise<ReferenceStateRow[]> {

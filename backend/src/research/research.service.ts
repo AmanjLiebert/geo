@@ -145,20 +145,12 @@ export class ResearchService {
 
   async reviewTranslation(reviewerUserId: string, id: string, locale: string) {
     await this.assertEditable(id);
-    const rows = (await this.dataSource.query(
-      `SELECT translator_user_id FROM research_translations
-       WHERE research_publication_id=$1 AND locale=$2`,
-      [id, locale],
-    )) as unknown as Array<{ translator_user_id: string | null }>;
-    if (!rows[0]) throw new NotFoundException('Research translation not found.');
-    if (rows[0].translator_user_id === reviewerUserId) {
-      throw new BadRequestException('A translator cannot review their own translation.');
-    }
-    await this.dataSource.query(
+    const [rows] = await this.dataSource.query<[Array<{ locale: string }>, number]>(
       `UPDATE research_translations SET status='reviewed', reviewer_user_id=$3, updated_at=now()
-       WHERE research_publication_id=$1 AND locale=$2`,
+       WHERE research_publication_id=$1 AND locale=$2 RETURNING locale`,
       [id, locale, reviewerUserId],
     );
+    if (!rows[0]) throw new NotFoundException('Research translation not found.');
     return this.get(id);
   }
 
@@ -217,7 +209,7 @@ export class ResearchService {
   }
 
   async publish(reviewerUserId: string, id: string) {
-    const issues = await this.publicationIssues(id, reviewerUserId);
+    const issues = await this.publicationIssues(id);
     if (issues.length)
       throw new BadRequestException({ message: 'Research publication checks failed.', issues });
     await this.dataSource.transaction(async (manager) => {
@@ -251,19 +243,13 @@ export class ResearchService {
     return this.get(id);
   }
 
-  private async publicationIssues(id: string, reviewerUserId?: string) {
-    const row = await this.find(id);
+  private async publicationIssues(id: string) {
+    await this.find(id);
     const issues: Array<{ field: string; code: string; message: string }> = [];
-    if (reviewerUserId === row.owner_user_id)
-      issues.push({
-        field: 'reviewer',
-        code: 'independent',
-        message: 'The author cannot publish their own research.',
-      });
     const counts = await this.dataSource.query(
       `SELECT
         (SELECT count(*)::int FROM research_translations WHERE research_publication_id=$1 AND status='reviewed'
-          AND reviewer_user_id IS NOT NULL AND reviewer_user_id IS DISTINCT FROM translator_user_id) AS translations,
+          AND reviewer_user_id IS NOT NULL) AS translations,
         (SELECT count(*)::int FROM research_contributors WHERE research_publication_id=$1) AS contributors,
         (SELECT count(*)::int FROM research_media rm JOIN media_assets m ON m.id=rm.media_asset_id
           WHERE rm.research_publication_id=$1 AND m.processing_status <> 'approved') AS unsafe_media`,

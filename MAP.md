@@ -467,7 +467,7 @@ Publication requires:
 - Public-safe geographic representation.
 - Teacher or admin authorization for the target record.
 
-For scientific records, the author may perform the final publication action. The actor is still recorded as the reviewer/publisher for audit history, but author/publisher separation is not a publication requirement. Returning a published record to editing is an explicit audited transition to draft; the public version is hidden until the corrected draft is republished.
+An authorized author may perform the review and publication steps for their own content. The system records the actor and continues to enforce the role and readiness requirements of each content type. Returning a published scientific record to editing is an explicit audited transition to draft. The public version is hidden until the corrected draft is republished.
 
 Record media is a one-to-many attachment collection. Images, supported videos, and PDFs remain private objects and are exposed only through authorized short-lived inline viewing. Each attachment owns its presentation metadata rather than borrowing one record-wide caption. Browser-viewable media cannot be made impossible to copy; the enforceable controls are private storage, validation and malware scanning, authorization, short-lived URLs, inline disposition, and no ordinary download control.
 

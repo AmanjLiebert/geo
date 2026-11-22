@@ -400,13 +400,10 @@ export class EditorialService {
     await this.dataSource.transaction(async (manager) => {
       await this.assertEditable(kind, id, manager);
       const [translation] = await manager.query(
-        `SELECT translator_user_id FROM ${table} WHERE ${foreignKey}=$1 AND locale=$2 FOR UPDATE`,
+        `SELECT 1 FROM ${table} WHERE ${foreignKey}=$1 AND locale=$2 FOR UPDATE`,
         [id, locale],
       );
       if (!translation) throw new NotFoundException('Translation not found.');
-      if (translation.translator_user_id === reviewerUserId) {
-        throw new BadRequestException('A translator cannot review their own translation.');
-      }
       await manager.query(
         `UPDATE ${table} SET status='reviewed',reviewer_user_id=$3,updated_at=now()
          WHERE ${foreignKey}=$1 AND locale=$2`,
@@ -432,14 +429,11 @@ export class EditorialService {
   }
 
   async publish(kind: EditorialKind, reviewerUserId: string, id: string) {
-    const issues = await this.publicationIssues(kind, id, reviewerUserId);
+    const issues = await this.publicationIssues(kind, id);
     if (issues.length)
       throw new BadRequestException({ message: 'Publication checks failed.', issues });
     await this.dataSource.transaction(async (manager) => {
-      const row = await this.lock(manager, kind, id, 'in_review');
-      const authorId = kind === 'news' ? String(row.author_user_id) : null;
-      if (authorId === reviewerUserId)
-        throw new BadRequestException('The news author cannot publish their own article.');
+      await this.lock(manager, kind, id, 'in_review');
       const translations = kind === 'news' ? 'news_translations' : 'managed_page_translations';
       const foreignKey = kind === 'news' ? 'news_article_id' : 'managed_page_id';
       await manager.query(
@@ -481,7 +475,7 @@ export class EditorialService {
     return rows[0];
   }
 
-  private async publicationIssues(kind: EditorialKind, id: string, reviewerUserId?: string) {
+  private async publicationIssues(kind: EditorialKind, id: string) {
     const table = kind === 'news' ? 'news_articles' : 'managed_pages';
     const translationTable = kind === 'news' ? 'news_translations' : 'managed_page_translations';
     const foreignKey = kind === 'news' ? 'news_article_id' : 'managed_page_id';
@@ -494,7 +488,7 @@ export class EditorialService {
     const issues: Array<{ field: string; code: string; message: string }> = [];
     const translations = await this.dataSource.query(
       `SELECT count(*)::int AS count FROM ${translationTable} WHERE ${foreignKey}=$1 AND status='reviewed'
-       AND reviewer_user_id IS NOT NULL AND reviewer_user_id IS DISTINCT FROM translator_user_id`,
+       AND reviewer_user_id IS NOT NULL`,
       [id],
     );
     if (Number(translations[0]?.count ?? 0) < 1)
@@ -509,12 +503,6 @@ export class EditorialService {
           field: 'sourceLinks',
           code: 'required',
           message: 'News requires at least one source link.',
-        });
-      if (reviewerUserId && row.author_user_id === reviewerUserId)
-        issues.push({
-          field: 'reviewer',
-          code: 'independent',
-          message: 'The author cannot publish their own article.',
         });
     }
     return issues;
