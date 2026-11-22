@@ -10,6 +10,7 @@ import { Environment } from '../config/environment';
 import { UserRole, UserStatus } from '../identity/access-control';
 import { AccessGuard } from '../identity/access.guard';
 import { AuthContext } from '../identity/auth-context';
+import { hashToken } from '../identity/identity.utils';
 import { SecurityAuditService } from '../identity/security-audit.service';
 import { SessionService } from '../identity/session.service';
 import { EditorialController } from './editorial.controller';
@@ -21,6 +22,10 @@ describe('EditorialController HTTP requests and authorization', () => {
   const mockEditorialService = {
     listNews: vi.fn(),
     listPages: vi.fn(),
+    getAboutDraft: vi.fn(),
+    getPublishedAbout: vi.fn(),
+    saveAbout: vi.fn(),
+    publishAbout: vi.fn(),
   };
 
   const mockSecurityAuditService = {
@@ -37,7 +42,7 @@ describe('EditorialController HTTP requests and authorization', () => {
           user: { id: 'admin-1', role: UserRole.ADMIN, status: UserStatus.ACTIVE },
           session: {
             id: 'sess-admin',
-            csrfTokenHash: 'hash',
+            csrfTokenHash: hashToken('valid-csrf'),
             reauthenticatedAt: new Date(),
             mfaVerifiedAt: null,
           },
@@ -144,6 +149,94 @@ describe('EditorialController HTTP requests and authorization', () => {
       total: 1,
       limit: 20,
       offset: 0,
+    });
+  });
+
+  describe('About page endpoints', () => {
+    const cookies = { gk_session: 'admin-session', gk_csrf: 'valid-csrf' };
+    const headers = { 'x-csrf-token': 'valid-csrf' };
+    const content = {
+      title: 'About Geo-Kurdistan',
+      tagline: '',
+      introduction: 'Published copy',
+      activitiesTitle: '',
+      activitiesIntro: '',
+      activities: [],
+      visionTitle: '',
+      vision: '',
+      profilesTitle: 'Teachers',
+      profiles: [
+        { name: 'A teacher', description: '', email: '', link: 'https://example.org/profile' },
+      ],
+      contactTitle: 'Contact',
+      contactEmail: 'geology@example.org',
+      closing: '',
+    };
+
+    it('renders published content for signed-out readers without a shared cache', async () => {
+      mockEditorialService.getPublishedAbout.mockResolvedValue({ content, publishedAt: null });
+      const response = await app.inject({ method: 'GET', url: '/api/v1/editorial/public/about' });
+      expect(response.statusCode).toBe(200);
+      expect(response.headers['cache-control']).toBe('no-store');
+      expect(response.json()).toEqual({ content, publishedAt: null });
+      expect(mockEditorialService.getAboutDraft).not.toHaveBeenCalled();
+    });
+
+    it('restricts the draft to admins', async () => {
+      const path = '/api/v1/editorial/about';
+      const guest = await app.inject({ method: 'GET', url: path });
+      const teacher = await app.inject({
+        method: 'GET',
+        url: path,
+        cookies: { gk_session: 'teacher-session' },
+      });
+      expect(guest.statusCode).toBe(401);
+      expect(teacher.statusCode).toBe(403);
+      expect(mockEditorialService.getAboutDraft).not.toHaveBeenCalled();
+      mockEditorialService.getAboutDraft.mockResolvedValue({ content, revision: 1 });
+      const admin = await app.inject({ method: 'GET', url: path, cookies });
+      expect(admin.statusCode).toBe(200);
+      expect(admin.headers['cache-control']).toBe('private, no-store');
+      expect(mockEditorialService.getAboutDraft).toHaveBeenCalledWith('admin-1');
+    });
+
+    it('requires CSRF and validates public links and profile fields before saving', async () => {
+      const url = '/api/v1/editorial/about';
+      const payload = { expectedRevision: 0, content };
+      expect((await app.inject({ method: 'PUT', url, cookies, payload })).statusCode).toBe(403);
+      for (const profile of [
+        { ...content.profiles[0], link: 'javascript:alert(1)' },
+        { ...content.profiles[0], role: 'admin' },
+      ]) {
+        const invalid = await app.inject({
+          method: 'PUT',
+          url,
+          cookies,
+          headers,
+          payload: {
+            ...payload,
+            content: { ...content, profiles: [profile] },
+          },
+        });
+        expect(invalid.statusCode).toBe(400);
+      }
+      expect(mockEditorialService.saveAbout).not.toHaveBeenCalled();
+      mockEditorialService.saveAbout.mockResolvedValue({ revision: 1 });
+      expect((await app.inject({ method: 'PUT', url, cookies, headers, payload })).statusCode).toBe(
+        200,
+      );
+      expect(mockEditorialService.saveAbout).toHaveBeenCalledWith('admin-1', payload);
+    });
+
+    it('enforces CSRF and forwards the reviewed revision on publish', async () => {
+      const url = '/api/v1/editorial/about/publish';
+      const payload = { expectedRevision: 7 };
+      expect((await app.inject({ method: 'POST', url, cookies, payload })).statusCode).toBe(403);
+      mockEditorialService.publishAbout.mockResolvedValue({ revision: 8 });
+      expect(
+        (await app.inject({ method: 'POST', url, cookies, headers, payload })).statusCode,
+      ).toBe(201);
+      expect(mockEditorialService.publishAbout).toHaveBeenCalledWith('admin-1', 7);
     });
   });
 

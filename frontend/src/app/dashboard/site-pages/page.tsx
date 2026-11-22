@@ -153,6 +153,11 @@ export default function DashboardSitePagesPage() {
         <p className={styles.subtitle}>
           Browse and filter institutional pages including about, mission, contact, privacy, and terms.
         </p>
+        <div className={styles.actionRow}>
+          <Link href="/dashboard/site-pages/about" className={`${styles.button} ${styles.buttonPrimary}`}>
+            Edit About page
+          </Link>
+        </div>
       </header>
 
       {/* Filter and count bar */}

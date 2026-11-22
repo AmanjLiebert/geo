@@ -11,7 +11,12 @@ import {
   Query,
 } from '@nestjs/common';
 import { Permission } from '../identity/access-control';
-import { CurrentAuth, HighRiskAction, RequirePermissions } from '../identity/access.decorators';
+import {
+  CurrentAuth,
+  HighRiskAction,
+  Public,
+  RequirePermissions,
+} from '../identity/access.decorators';
 import { AuthContext } from '../identity/auth-context';
 import { localePattern } from '../scientific-content/dto/upsert-record-translation.dto';
 import {
@@ -22,11 +27,39 @@ import {
   UpsertPageTranslationDto,
 } from './dto/editorial.dto';
 import { EditorialListQueryDto } from './dto/editorial-list-query.dto';
+import { AboutRevisionDto, SaveAboutDto } from './dto/about-page.dto';
 import { EditorialService } from './editorial.service';
 
 @Controller('editorial')
 export class EditorialController {
   constructor(private readonly editorial: EditorialService) {}
+
+  @Get('public/about')
+  @Public()
+  @Header('Cache-Control', 'no-store')
+  publishedAbout() {
+    return this.editorial.getPublishedAbout();
+  }
+
+  @Get('about')
+  @RequirePermissions(Permission.MANAGE_SITE_CONTENT)
+  @Header('Cache-Control', 'private, no-store')
+  aboutDraft(@CurrentAuth() auth: AuthContext) {
+    return this.editorial.getAboutDraft(auth.user.id);
+  }
+
+  @Put('about')
+  @RequirePermissions(Permission.MANAGE_SITE_CONTENT)
+  saveAbout(@CurrentAuth() auth: AuthContext, @Body() input: SaveAboutDto) {
+    return this.editorial.saveAbout(auth.user.id, input);
+  }
+
+  @Post('about/publish')
+  @RequirePermissions(Permission.MANAGE_SITE_CONTENT)
+  @HighRiskAction()
+  publishAbout(@CurrentAuth() auth: AuthContext, @Body() input: AboutRevisionDto) {
+    return this.editorial.publishAbout(auth.user.id, input.expectedRevision);
+  }
 
   @Get('news')
   @RequirePermissions(Permission.MANAGE_NEWS)

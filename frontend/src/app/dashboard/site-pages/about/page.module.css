@@ -1,0 +1,35 @@
+.editor { width: min(100%, 1020px); margin-inline: auto; display: grid; gap: 20px; padding-block-end: 40px; }
+.header { display: grid; gap: 12px; justify-items: start; }
+.header h1 { font-size: clamp(1.9rem, 4vw, 3rem); line-height: 1.08; }
+.back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 800; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 16px; background: var(--limestone); border: var(--neo-border); border-radius: var(--neo-radius); }
+.toolbar p:not(:empty) { margin-block-end: 3px; }
+.status { font-weight: 800; }
+.actions { display: flex; flex-wrap: wrap; gap: 9px; }
+.notice:empty { display: none; }
+.notice, .problem { padding: 12px 16px; border-inline-start: 4px solid var(--shale); background: var(--limestone); }
+.problem { border-inline-start-color: var(--iron); display: grid; justify-items: start; gap: 6px; }
+.problem a { text-decoration: underline; }
+.form, .sections { min-width: 0; }
+.sections { border: 0; display: grid; gap: 10px; }
+.sections details { background: var(--limestone); border: var(--neo-border); border-radius: var(--neo-radius); }
+.sections summary { padding: 13px 16px; font-weight: 800; cursor: pointer; }
+.sections details[open] > summary { border-block-end: 1px solid var(--line); }
+.fields { display: grid; gap: 16px; padding: 16px; }
+.fields > button { justify-self: start; }
+.field { min-width: 0; display: grid; gap: 5px; font-weight: 700; }
+.field input, .field textarea { width: 100%; min-height: 44px; padding: 9px 11px; color: var(--carbon); background: var(--paper); border: 1px solid var(--ink-soft); border-radius: var(--neo-radius); font: inherit; font-weight: 400; }
+.field textarea { resize: vertical; }
+.entry { min-width: 0; padding: 12px; display: grid; gap: 12px; border: 1px solid var(--line); border-radius: var(--neo-radius); }
+.entry legend { max-width: 100%; padding-inline: 6px; font-weight: 800; overflow-wrap: anywhere; }
+.columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.remove { min-height: 44px; justify-self: start; display: inline-flex; align-items: center; gap: 6px; padding-inline: 8px; color: var(--iron); background: transparent; border: 0; font-weight: 800; cursor: pointer; }
+.remove:not(:disabled):hover { text-decoration: underline; }
+.preview { min-width: 0; display: grid; gap: 14px; }
+.preview > p { padding: 8px 0; font-weight: 700; }
+
+@media (max-width: 620px) {
+  .columns { grid-template-columns: minmax(0, 1fr); }
+  .actions { width: 100%; }
+  .actions > * { flex: 1 1 auto; justify-content: center; }
+}

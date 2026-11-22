@@ -2,11 +2,14 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { DataSource, EntityManager } from 'typeorm';
+import { readAbout, serializeAbout } from './about-content';
+import { SaveAboutDto } from './dto/about-page.dto';
 import {
   CreateManagedPageDto,
   CreateNewsDto,
@@ -43,6 +46,118 @@ interface CountRow {
 @Injectable()
 export class EditorialService {
   constructor(private readonly dataSource: DataSource) {}
+
+  async getPublishedAbout() {
+    const [published] = await this.dataSource.query(
+      `SELECT translation.title, translation.body, revision.created_at AS "publishedAt"
+       FROM managed_pages p
+       JOIN LATERAL (
+         SELECT snapshot, created_at FROM managed_page_revisions
+         WHERE managed_page_id=p.id AND reason='page.published'
+         ORDER BY revision DESC LIMIT 1
+       ) revision ON true
+       CROSS JOIN LATERAL jsonb_to_recordset(revision.snapshot->'translations')
+         AS translation(locale text, title text, body text, status text)
+       WHERE p.page_type='about' AND p.status<>'archived'
+         AND (p.effective_at IS NULL OR p.effective_at<=now())
+         AND translation.locale='en' AND translation.status='published'`,
+    );
+    if (!published) return { content: null, publishedAt: null };
+    const content = readAbout(published.title, published.body);
+    return { content, publishedAt: content ? new Date(published.publishedAt).toISOString() : null };
+  }
+
+  async getAboutDraft(actorUserId: string, manager: EntityManager = this.dataSource.manager) {
+    const [page] = await manager.query(
+      `SELECT p.status, t.title, t.body, t.status AS "translationStatus",
+              t.translator_user_id AS "authorId",
+              COALESCE(revisions.latest,0)::int AS revision,
+              revisions.published_at AS "publishedAt"
+       FROM managed_pages p
+       LEFT JOIN managed_page_translations t ON t.managed_page_id=p.id AND t.locale='en'
+       LEFT JOIN LATERAL (
+         SELECT max(revision) AS latest,
+                max(created_at) FILTER (WHERE reason='page.published') AS published_at
+         FROM managed_page_revisions WHERE managed_page_id=p.id
+       ) revisions ON true
+       WHERE p.page_type='about'`,
+    );
+    const content = page?.body != null ? readAbout(page.title, page.body) : null;
+    const hasDraft = Boolean(
+      content && page.status !== 'archived' && page.translationStatus !== 'published',
+    );
+    return {
+      content,
+      revision: Number(page?.revision ?? 0),
+      publishedAt: page?.publishedAt ? new Date(page.publishedAt).toISOString() : null,
+      archived: page?.status === 'archived',
+      hasDraft,
+      canPublish: hasDraft && Boolean(page.authorId) && page.authorId !== actorUserId,
+    };
+  }
+
+  async saveAbout(actorUserId: string, input: SaveAboutDto) {
+    const body = serializeAbout(input.content);
+    return this.dataSource.transaction(async (manager) => {
+      await manager.query(
+        `INSERT INTO managed_pages (id,page_type) VALUES ($1,'about') ON CONFLICT (page_type) DO NOTHING`,
+        [randomUUID()],
+      );
+      const page = await this.lockAbout(manager, input.expectedRevision);
+      await manager.query(
+        `INSERT INTO managed_page_translations (managed_page_id,locale,title,body,status,translator_user_id)
+         VALUES ($1,'en',$2,$3,'draft',$4)
+         ON CONFLICT (managed_page_id,locale) DO UPDATE SET title=EXCLUDED.title,body=EXCLUDED.body,
+           status='draft',translator_user_id=EXCLUDED.translator_user_id,reviewer_user_id=NULL,updated_at=now()`,
+        [page.id, input.content.title.trim(), body, actorUserId],
+      );
+      await manager.query(`UPDATE managed_pages SET status='draft',updated_at=now() WHERE id=$1`, [
+        page.id,
+      ]);
+      await this.revise(manager, 'page', page.id, actorUserId, 'page.about-draft');
+      return this.getAboutDraft(actorUserId, manager);
+    });
+  }
+
+  async publishAbout(actorUserId: string, expectedRevision: number) {
+    return this.dataSource.transaction(async (manager) => {
+      const page = await this.lockAbout(manager, expectedRevision);
+      const draft = await this.getAboutDraft(actorUserId, manager);
+      if (!draft.hasDraft) throw new ConflictException('Save an About draft before publishing.');
+      if (!draft.canPublish)
+        throw new ForbiddenException('Another admin must review the About draft.');
+      await manager.query(
+        `UPDATE managed_page_translations SET status='published',reviewer_user_id=$2,updated_at=now()
+         WHERE managed_page_id=$1 AND locale='en'`,
+        [page.id, actorUserId],
+      );
+      await manager.query(
+        `UPDATE managed_pages SET status='published',reviewed_by_user_id=$2,
+         published_at=COALESCE(published_at,now()),updated_at=now() WHERE id=$1`,
+        [page.id, actorUserId],
+      );
+      await this.revise(manager, 'page', page.id, actorUserId, 'page.published');
+      return this.getAboutDraft(actorUserId, manager);
+    });
+  }
+
+  private async lockAbout(
+    manager: EntityManager,
+    expectedRevision: number,
+  ): Promise<{ id: string }> {
+    const [page] = await manager.query(
+      `SELECT id,status FROM managed_pages WHERE page_type='about' FOR UPDATE`,
+    );
+    if (!page || page.status === 'archived')
+      throw new ConflictException('The About page is unavailable for editing.');
+    const [version] = await manager.query(
+      `SELECT COALESCE(max(revision),0)::int AS revision FROM managed_page_revisions WHERE managed_page_id=$1`,
+      [page.id],
+    );
+    if (version.revision !== expectedRevision)
+      throw new ConflictException('The About page changed. Reload its latest version.');
+    return { id: String(page.id) };
+  }
 
   async listNews(limit = 20, offset = 0, status?: string) {
     const safeLimit = Math.min(Math.max(limit, 1), 100);
@@ -227,8 +342,8 @@ export class EditorialService {
     locale: string,
     input: UpsertPageTranslationDto,
   ) {
-    await this.assertEditable('page', id);
     await this.dataSource.transaction(async (manager) => {
+      await this.assertEditable('page', id, manager);
       const status = 'draft';
       await manager.query(
         `INSERT INTO managed_page_translations (managed_page_id,locale,title,body,status,translator_user_id,reviewer_user_id)
@@ -245,22 +360,24 @@ export class EditorialService {
   }
 
   async reviewTranslation(kind: EditorialKind, reviewerUserId: string, id: string, locale: string) {
-    await this.assertEditable(kind, id);
     const table = kind === 'news' ? 'news_translations' : 'managed_page_translations';
     const foreignKey = kind === 'news' ? 'news_article_id' : 'managed_page_id';
-    const rows = (await this.dataSource.query(
-      `SELECT translator_user_id FROM ${table} WHERE ${foreignKey}=$1 AND locale=$2`,
-      [id, locale],
-    )) as unknown as Array<{ translator_user_id: string | null }>;
-    if (!rows[0]) throw new NotFoundException('Translation not found.');
-    if (rows[0].translator_user_id === reviewerUserId) {
-      throw new BadRequestException('A translator cannot review their own translation.');
-    }
-    await this.dataSource.query(
-      `UPDATE ${table} SET status='reviewed',reviewer_user_id=$3,updated_at=now()
-       WHERE ${foreignKey}=$1 AND locale=$2`,
-      [id, locale, reviewerUserId],
-    );
+    await this.dataSource.transaction(async (manager) => {
+      await this.assertEditable(kind, id, manager);
+      const [translation] = await manager.query(
+        `SELECT translator_user_id FROM ${table} WHERE ${foreignKey}=$1 AND locale=$2 FOR UPDATE`,
+        [id, locale],
+      );
+      if (!translation) throw new NotFoundException('Translation not found.');
+      if (translation.translator_user_id === reviewerUserId) {
+        throw new BadRequestException('A translator cannot review their own translation.');
+      }
+      await manager.query(
+        `UPDATE ${table} SET status='reviewed',reviewer_user_id=$3,updated_at=now()
+         WHERE ${foreignKey}=$1 AND locale=$2`,
+        [id, locale, reviewerUserId],
+      );
+    });
     return kind === 'news' ? this.getNews(id) : this.getPage(id);
   }
 
@@ -368,10 +485,14 @@ export class EditorialService {
     return issues;
   }
 
-  private async assertEditable(kind: EditorialKind, id: string) {
+  private async assertEditable(kind: EditorialKind, id: string, manager?: EntityManager) {
     const table = kind === 'news' ? 'news_articles' : 'managed_pages';
-    const rows = await this.dataSource.query(`SELECT status FROM ${table} WHERE id=$1`, [id]);
+    const rows = await (manager ?? this.dataSource).query(
+      `SELECT status${kind === 'page' ? ',page_type' : ''} FROM ${table} WHERE id=$1${manager ? ' FOR UPDATE' : ''}`,
+      [id],
+    );
     if (!rows[0]) throw new NotFoundException('Editorial content not found.');
+    if (rows[0].page_type === 'about') await this.assertLegacyAbout(manager ?? this.dataSource, id);
     if (['published', 'archived'].includes(String(rows[0].status)))
       throw new ConflictException('Published or archived content is not directly editable.');
   }
@@ -385,11 +506,20 @@ export class EditorialService {
     const table = kind === 'news' ? 'news_articles' : 'managed_pages';
     const rows = await manager.query(`SELECT * FROM ${table} WHERE id=$1 FOR UPDATE`, [id]);
     if (!rows[0]) throw new NotFoundException('Editorial content not found.');
+    if (rows[0].page_type === 'about') await this.assertLegacyAbout(manager, id);
     if (rows[0].status !== expected)
       throw new ConflictException(
         `Only ${expected.replace('_', ' ')} content can perform this action.`,
       );
     return rows[0] as Record<string, unknown>;
+  }
+
+  private async assertLegacyAbout(reader: EntityManager | DataSource, id: string) {
+    const [managed] = await reader.query(
+      `SELECT 1 FROM managed_page_revisions WHERE managed_page_id=$1 AND reason='page.about-draft' LIMIT 1`,
+      [id],
+    );
+    if (managed) throw new ConflictException('Use the About editor to change this page.');
   }
 
   private async revise(

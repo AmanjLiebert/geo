@@ -14,6 +14,8 @@
  * - Does not use localStorage or sessionStorage.
  */
 
+import { isPublishedAbout, type AboutContent, type PublishedAbout } from "./about-content";
+
 export type ScientificRecordStatus =
   "unclassified_draft" | "draft" | "in_review" | "published" | "archived";
 
@@ -1293,6 +1295,45 @@ export async function listDashboardPages(
 export async function listStructureCategories(
   locale = "en",
   signal?: AbortSignal,
+export type AboutEditorState = PublishedAbout & {
+  revision: number;
+  archived: boolean;
+  hasDraft: boolean;
+  canPublish: boolean;
+};
+
+type AboutChange = { expectedRevision: number; content: AboutContent } | { expectedRevision: number };
+
+export async function requestAboutEditor(change?: AboutChange, signal?: AbortSignal): Promise<AboutEditorState> {
+  const saving = Boolean(change && "content" in change);
+  const path = `/api/v1/editorial/about${change && !saving ? "/publish" : ""}`;
+  const csrfToken = change ? getCsrfToken() : null;
+  try {
+    const response = await fetch(buildDashboardUrl(path, {}), {
+      method: change ? (saving ? "PUT" : "POST") : "GET",
+      credentials: "include",
+      cache: "no-store",
+      signal,
+      headers: {
+        Accept: "application/json",
+        ...(change && { "Content-Type": "application/json" }),
+        ...(csrfToken && { "X-CSRF-Token": csrfToken }),
+      },
+      body: change ? JSON.stringify(change) : undefined,
+    });
+    const data = await handleResponse<AboutEditorState>(response);
+    if (!isPublishedAbout(data) || !Number.isSafeInteger(data.revision) || data.revision < 0 ||
+        typeof data.archived !== "boolean" || typeof data.hasDraft !== "boolean" || typeof data.canPublish !== "boolean") {
+      throw new DashboardApiError("The About editor received an invalid response.", 502, "server");
+    }
+    return data;
+  } catch (error) {
+    if (error instanceof DashboardApiError) throw error;
+    if (signal?.aborted) throw new DashboardApiError("Request was cancelled.", 0, "aborted");
+    throw new DashboardApiError("Could not connect to the About editor. Your changes are still in this form.", 0, "network");
+  }
+}
+
 ): Promise<{ items: StructureCategory[] }> {
   const url = buildDashboardUrl("/api/v1/scientific-structure/categories", {
     locale,
