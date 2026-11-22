@@ -6,12 +6,14 @@ This file is the small, durable index for delegated work. It is not a combined p
 
 | Field | Value |
 | --- | --- |
-| Task | Fix direct About publication in PostgreSQL |
-| Task folder | `docs/agent-work/about-publication-integrity/` |
+| Task | Allow one authorized content publisher |
+| Task folder | `docs/agent-work/single-actor-content-publication/` |
 | Status | `IMPLEMENTED_AWAITING_REVIEW` |
 | Implementer | Codex |
 | Reviewer | Independent review pending |
-| Plan gate | Test the real publication triggers, preserve safeguards on other page types, and verify the local migration. |
+| Plan gate | Verify one-actor publication and readiness checks against the full PostgreSQL schema. |
+
+The About publication integrity fix remains `IMPLEMENTED_AWAITING_REVIEW` in `docs/agent-work/about-publication-integrity/`.
 
 The direct About workflow remains `IMPLEMENTED_AWAITING_REVIEW` in `docs/agent-work/about-direct-publication/`. This migration resolves its conflict with the existing database triggers.
 
