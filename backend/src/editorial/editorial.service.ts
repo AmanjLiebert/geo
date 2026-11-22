@@ -43,12 +43,28 @@ interface CountRow {
   total: string;
 }
 
+interface PublishedAboutRow {
+  title: string;
+  body: string;
+  publishedAt: Date | string;
+}
+
+interface AboutDraftRow {
+  status: string;
+  title: string | null;
+  body: string | null;
+  translationStatus: string | null;
+  authorId: string | null;
+  revision: number;
+  publishedAt: Date | string | null;
+}
+
 @Injectable()
 export class EditorialService {
   constructor(private readonly dataSource: DataSource) {}
 
   async getPublishedAbout() {
-    const [published] = await this.dataSource.query(
+    const [published] = await this.dataSource.query<PublishedAboutRow[]>(
       `SELECT translation.title, translation.body, revision.created_at AS "publishedAt"
        FROM managed_pages p
        JOIN LATERAL (
@@ -68,7 +84,7 @@ export class EditorialService {
   }
 
   async getAboutDraft(actorUserId: string, manager: EntityManager = this.dataSource.manager) {
-    const [page] = await manager.query(
+    const [page] = await manager.query<AboutDraftRow[]>(
       `SELECT p.status, t.title, t.body, t.status AS "translationStatus",
               t.translator_user_id AS "authorId",
               COALESCE(revisions.latest,0)::int AS revision,
@@ -82,9 +98,10 @@ export class EditorialService {
        ) revisions ON true
        WHERE p.page_type='about'`,
     );
-    const content = page?.body != null ? readAbout(page.title, page.body) : null;
+    const content =
+      page?.body != null && page.title != null ? readAbout(page.title, page.body) : null;
     const hasDraft = Boolean(
-      content && page.status !== 'archived' && page.translationStatus !== 'published',
+      content && page?.status !== 'archived' && page?.translationStatus !== 'published',
     );
     return {
       content,
@@ -92,7 +109,7 @@ export class EditorialService {
       publishedAt: page?.publishedAt ? new Date(page.publishedAt).toISOString() : null,
       archived: page?.status === 'archived',
       hasDraft,
-      canPublish: hasDraft && Boolean(page.authorId) && page.authorId !== actorUserId,
+      canPublish: hasDraft && Boolean(page?.authorId) && page?.authorId !== actorUserId,
     };
   }
 
