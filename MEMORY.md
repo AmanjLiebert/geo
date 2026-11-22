@@ -6,12 +6,14 @@ This file is the small, durable index for delegated work. It is not a combined p
 
 | Field | Value |
 | --- | --- |
-| Task | Managed About page |
-| Task folder | `docs/agent-work/managed-about-page/` |
+| Task | Direct About publication |
+| Task folder | `docs/agent-work/about-direct-publication/` |
 | Status | `IMPLEMENTED_AWAITING_REVIEW` |
 | Implementer | Codex |
 | Reviewer | Independent review pending |
-| Plan gate | Admin authoring, independent review, and a published-only public About page with recoverable history. |
+| Plan gate | Teacher and admin publishing and unpublishing with protected writes and recoverable history. |
+
+The original managed About implementation remains `IMPLEMENTED_AWAITING_REVIEW` in `docs/agent-work/managed-about-page/`. Direct About publication supersedes the earlier two-admin workflow.
 
 Previous dashboard session changes remain `IMPLEMENTED_AWAITING_REVIEW` in `docs/agent-work/session-based-dashboard-actions/`.
 
