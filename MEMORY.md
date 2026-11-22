@@ -6,12 +6,14 @@ This file is the small, durable index for delegated work. It is not a combined p
 
 | Field | Value |
 | --- | --- |
-| Task | Use the signed-in session for dashboard actions |
-| Task folder | `docs/agent-work/session-based-dashboard-actions/` |
+| Task | Managed About page |
+| Task folder | `docs/agent-work/managed-about-page/` |
 | Status | `IMPLEMENTED_AWAITING_REVIEW` |
-| Implementer | OpenCode and Codex, with user authorization for Codex to finish |
+| Implementer | Codex |
 | Reviewer | Independent review pending |
-| Plan gate | Valid-session actions, role denials, CSRF, MFA, and publication checks require independent verification. |
+| Plan gate | Admin authoring, independent review, and a published-only public About page with recoverable history. |
+
+Previous dashboard session changes remain `IMPLEMENTED_AWAITING_REVIEW` in `docs/agent-work/session-based-dashboard-actions/`.
 
 Previous category and record type management remains `IMPLEMENTED_AWAITING_REVIEW` in `docs/agent-work/category-record-type-management/`. Codex implemented it with user authorization. Local workflow, role, version, public projection, and recovery checks were recorded. Independent verification and release approval remain pending.
 
