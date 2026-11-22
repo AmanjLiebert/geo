@@ -1289,12 +1289,6 @@ export async function listDashboardPages(
   }
 }
 
-/**
- * Lists scientific categories with parent hierarchy and active status.
- */
-export async function listStructureCategories(
-  locale = "en",
-  signal?: AbortSignal,
 export type AboutEditorState = PublishedAbout & {
   revision: number;
   archived: boolean;
@@ -1302,11 +1296,11 @@ export type AboutEditorState = PublishedAbout & {
   canPublish: boolean;
 };
 
-type AboutChange = { expectedRevision: number; content: AboutContent } | { expectedRevision: number };
+type AboutChange = { expectedRevision: number; content: AboutContent } | { expectedRevision: number; action: "publish" | "unpublish" };
 
 export async function requestAboutEditor(change?: AboutChange, signal?: AbortSignal): Promise<AboutEditorState> {
   const saving = Boolean(change && "content" in change);
-  const path = `/api/v1/editorial/about${change && !saving ? "/publish" : ""}`;
+  const path = `/api/v1/editorial/about${change && "action" in change ? `/${change.action}` : ""}`;
   const csrfToken = change ? getCsrfToken() : null;
   try {
     const response = await fetch(buildDashboardUrl(path, {}), {
@@ -1319,7 +1313,7 @@ export async function requestAboutEditor(change?: AboutChange, signal?: AbortSig
         ...(change && { "Content-Type": "application/json" }),
         ...(csrfToken && { "X-CSRF-Token": csrfToken }),
       },
-      body: change ? JSON.stringify(change) : undefined,
+      body: change ? JSON.stringify("action" in change ? { expectedRevision: change.expectedRevision } : change) : undefined,
     });
     const data = await handleResponse<AboutEditorState>(response);
     if (!isPublishedAbout(data) || !Number.isSafeInteger(data.revision) || data.revision < 0 ||
@@ -1334,6 +1328,12 @@ export async function requestAboutEditor(change?: AboutChange, signal?: AbortSig
   }
 }
 
+/**
+ * Lists scientific categories with parent hierarchy and active status.
+ */
+export async function listStructureCategories(
+  locale = "en",
+  signal?: AbortSignal,
 ): Promise<{ items: StructureCategory[] }> {
   const url = buildDashboardUrl("/api/v1/scientific-structure/categories", {
     locale,

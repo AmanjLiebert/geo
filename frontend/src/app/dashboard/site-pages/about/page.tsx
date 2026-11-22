@@ -51,14 +51,15 @@ const primary = `${buttons.button} ${buttons.buttonPrimary}`;
 
 export default function AboutEditorPage() {
   const { user, loading } = useAuth();
+  const canEdit = user?.role === "admin" || user?.role === "teacher";
   return (
     <div className={styles.editor}>
       <header className={styles.header}>
-        <Link href="/dashboard/site-pages" className={styles.back}><ArrowLeft size={18} aria-hidden="true" /> Site pages</Link>
+        <Link href={user?.role === "admin" ? "/dashboard/site-pages" : "/dashboard"} className={styles.back}><ArrowLeft size={18} aria-hidden="true" /> {user?.role === "admin" ? "Site pages" : "Dashboard"}</Link>
         <h1>Edit About page</h1>
       </header>
-      {loading ? <p role="status">Checking access…</p> : user?.role === "admin" ? <AboutEditor /> : (
-        <p role="alert">{user ? "Only admins can edit the About page." : <Link href="/account">Sign in to edit the About page</Link>}</p>
+      {loading ? <p role="status">Checking access…</p> : canEdit ? <AboutEditor /> : (
+        <p role="alert">{user ? "Only teachers and admins can edit the About page." : <Link href="/account">Sign in to edit the About page</Link>}</p>
       )}
     </div>
   );
@@ -110,22 +111,23 @@ function AboutEditor() {
     setForm((previous) => ({ ...previous, profiles: previous.profiles.map((row) => row.key === key ? { key, value: { ...row.value, ...change } } : row) }));
   }
 
-  async function submit(publish: boolean) {
+  async function submit(action: "save" | "publish" | "unpublish") {
     if (!page || page.archived || pending) return;
     setError(null);
     setNotice("");
-    if (publish && (!page.canPublish || changed)) return;
-    if (!content.title.trim() || content.activities.some((item) => !item.title.trim()) ||
-        content.profiles.some((item) => !item.name.trim())) {
+    if (action === "publish" && (!page.canPublish || changed)) return;
+    if (action === "unpublish" && (!page.publishedAt || !window.confirm("Take the About page offline? Its content will remain available to edit and republish."))) return;
+    if (action === "save" && (!content.title.trim() || content.activities.some((item) => !item.title.trim()) ||
+        content.profiles.some((item) => !item.name.trim()))) {
       setError(new DashboardApiError("Enter a page title, a title for each activity, and a name for each profile.", 400, "validation"));
       return;
     }
     setPending(true);
     try {
-      const result = await requestAboutEditor(publish ? { expectedRevision: page.revision } : { content, expectedRevision: page.revision });
+      const result = await requestAboutEditor(action === "save" ? { content, expectedRevision: page.revision } : { action, expectedRevision: page.revision });
       setPage(result);
-      if (result.content) setForm(createForm(result.content));
-      setNotice(publish ? "The reviewed About draft was published." : "Draft saved. Ask another admin to review and publish it.");
+      if (result.content && action !== "unpublish") setForm(createForm(result.content));
+      setNotice({ save: "Draft saved. You can publish it whenever you’re ready.", publish: "About page published.", unpublish: "About page taken offline. Its content is saved." }[action]);
     } catch (cause) {
       if (cause instanceof DashboardApiError) {
         if (cause.status === 409) {
@@ -152,7 +154,7 @@ function AboutEditor() {
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    void submit(false);
+    void submit("save");
   }
 
   const problem = error && <div className={styles.problem} role="alert">
@@ -169,7 +171,7 @@ function AboutEditor() {
     <>
       <div className={styles.toolbar}>
         <div>
-          <p className={styles.status}>{changed ? "Unsaved changes" : page.hasDraft ? "Draft awaiting review" : page.publishedAt ? "Published" : "Unpublished"}</p>
+          <p className={styles.status}>{changed ? "Unsaved changes" : page.hasDraft ? "Draft" : page.publishedAt ? "Published" : "Unpublished"}</p>
           <p>{page.hasDraft && page.publishedAt ? "The previous version is still live." : !page.content ? "Start with the supplied copy or make it your own." : null}</p>
         </div>
         <div className={styles.actions}>
@@ -178,7 +180,8 @@ function AboutEditor() {
             {view === "edit" ? <><Eye size={18} aria-hidden="true" /> Preview</> : <><FileText size={18} aria-hidden="true" /> Back to editing</>}
           </button>
           {view === "edit" && <button type="submit" form="about-form" className={primary} disabled={pending || Boolean(page.content && !changed)}>{pending ? "Saving…" : "Save draft"}</button>}
-          {view === "preview" && page.canPublish && !changed && <button type="button" className={primary} disabled={pending} onClick={() => void submit(true)}>{pending ? "Publishing…" : "Publish reviewed draft"}</button>}
+          {page.canPublish && !changed && <button type="button" className={primary} disabled={pending} onClick={() => void submit("publish")}>Publish draft</button>}
+          {page.publishedAt && <button type="button" className={buttons.button} disabled={pending} onClick={() => void submit("unpublish")}>Take offline</button>}
         </div>
       </div>
       {problem}
@@ -187,7 +190,6 @@ function AboutEditor() {
       {view === "preview" ? (
         <section aria-label="About page preview" className={styles.preview}>
           <p>{changed ? "Preview of your unsaved changes" : page.hasDraft ? "Draft preview" : "Page preview"}</p>
-          {page.hasDraft && !page.canPublish && <p>Another admin must review and publish this draft.</p>}
           <AboutArticle content={content} preview />
         </section>
       ) : (

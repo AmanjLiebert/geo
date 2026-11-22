@@ -20,6 +20,7 @@ export enum Permission {
   MANAGE_INVITATIONS = 'invitations.manage',
   MANAGE_NEWS = 'news.manage',
   MANAGE_SITE_CONTENT = 'site-content.manage',
+  MANAGE_ABOUT = 'about.manage',
   MANAGE_SHOP = 'shop.manage',
 }
 
@@ -31,6 +32,7 @@ const teacherPermissions = [
   Permission.PUBLISH_SCIENTIFIC_CONTENT,
   Permission.MANAGE_RESEARCH,
   Permission.READ_RESTRICTED_LOCATIONS,
+  Permission.MANAGE_ABOUT,
 ] as const;
 
 export const ROLE_PERMISSIONS: Readonly<Record<UserRole, readonly Permission[]>> = {
@@ -100,6 +102,11 @@ export const PERMISSION_DEFINITIONS: ReadonlyArray<{
     key: Permission.MANAGE_SITE_CONTENT,
     description: 'Manage organization information and reviewed site pages.',
     riskLevel: 'elevated',
+  },
+  {
+    key: Permission.MANAGE_ABOUT,
+    description: 'Edit, publish, and unpublish the public About page.',
+    riskLevel: 'high',
   },
   {
     key: Permission.MANAGE_SHOP,

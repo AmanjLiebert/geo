@@ -42,23 +42,30 @@ export class EditorialController {
   }
 
   @Get('about')
-  @RequirePermissions(Permission.MANAGE_SITE_CONTENT)
+  @RequirePermissions(Permission.MANAGE_ABOUT)
   @Header('Cache-Control', 'private, no-store')
-  aboutDraft(@CurrentAuth() auth: AuthContext) {
-    return this.editorial.getAboutDraft(auth.user.id);
+  aboutDraft() {
+    return this.editorial.getAboutDraft();
   }
 
   @Put('about')
-  @RequirePermissions(Permission.MANAGE_SITE_CONTENT)
+  @RequirePermissions(Permission.MANAGE_ABOUT)
   saveAbout(@CurrentAuth() auth: AuthContext, @Body() input: SaveAboutDto) {
     return this.editorial.saveAbout(auth.user.id, input);
   }
 
   @Post('about/publish')
-  @RequirePermissions(Permission.MANAGE_SITE_CONTENT)
+  @RequirePermissions(Permission.MANAGE_ABOUT)
   @HighRiskAction()
   publishAbout(@CurrentAuth() auth: AuthContext, @Body() input: AboutRevisionDto) {
     return this.editorial.publishAbout(auth.user.id, input.expectedRevision);
+  }
+
+  @Post('about/unpublish')
+  @RequirePermissions(Permission.MANAGE_ABOUT)
+  @HighRiskAction()
+  unpublishAbout(@CurrentAuth() auth: AuthContext, @Body() input: AboutRevisionDto) {
+    return this.editorial.unpublishAbout(auth.user.id, input.expectedRevision);
   }
 
   @Get('news')

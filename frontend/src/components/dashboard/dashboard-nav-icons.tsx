@@ -26,6 +26,7 @@ export function DashboardNavIcon({ id, ...props }: DashboardNavIconProps) {
     case "news":
       return <Newspaper {...props} />;
     case "site-pages":
+    case "about-page":
       return <Globe {...props} />;
     case "users":
       return <Users {...props} />;

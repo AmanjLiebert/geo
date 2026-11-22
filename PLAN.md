@@ -54,7 +54,7 @@ Detailed safe-change, performance, testing, release, and definition-of-done rule
 
 ### C. Complete managed organization content
 
-- Provide simple admin authoring for About, mission, publisher/ownership, contact, privacy, and terms.
+- Provide About authoring and direct publication for teachers and admins. Provide admin authoring for mission, publisher/ownership, contact, privacy, and terms.
 - Preserve revisions, translations, effective/review dates, media, and publication state.
 - Replace hardcoded public claims only after reviewed managed replacements are published.
 

@@ -93,7 +93,7 @@ const OPERATIONAL_SECTION: NavSection = {
  * Returns the navigation configuration for the given application role.
  *
  * - visitor  → no workspace sections
- * - teacher  → scientific workspace only (Records, Research)
+ * - teacher  → scientific workspace and About editing
  * - admin    → scientific workspace + small operational section (News, Site pages, Users)
  *
  * No role receives taxonomy, templates, audit-logs, permissions, backups,
@@ -102,7 +102,10 @@ const OPERATIONAL_SECTION: NavSection = {
 export function getDashboardNavigation(role: ApplicationRole): DashboardNav {
   switch (role) {
     case "teacher":
-      return { sections: [SCIENTIFIC_SECTION] };
+      return { sections: [SCIENTIFIC_SECTION, {
+        ...OPERATIONAL_SECTION,
+        items: [{ id: "about-page", label: "About page", href: "/dashboard/site-pages/about", description: "Edit and publish the public About page." }],
+      }] };
     case "admin":
       return { sections: [SCIENTIFIC_SECTION, OPERATIONAL_SECTION] };
     case "visitor":

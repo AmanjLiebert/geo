@@ -2,7 +2,6 @@
 import {
   BadRequestException,
   ConflictException,
-  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -54,7 +53,6 @@ interface AboutDraftRow {
   title: string | null;
   body: string | null;
   translationStatus: string | null;
-  authorId: string | null;
   revision: number;
   publishedAt: Date | string | null;
 }
@@ -68,13 +66,14 @@ export class EditorialService {
       `SELECT translation.title, translation.body, revision.created_at AS "publishedAt"
        FROM managed_pages p
        JOIN LATERAL (
-         SELECT snapshot, created_at FROM managed_page_revisions
-         WHERE managed_page_id=p.id AND reason='page.published'
+         SELECT snapshot, created_at, reason FROM managed_page_revisions
+         WHERE managed_page_id=p.id AND reason IN ('page.published','page.about-unpublished')
          ORDER BY revision DESC LIMIT 1
        ) revision ON true
        CROSS JOIN LATERAL jsonb_to_recordset(revision.snapshot->'translations')
          AS translation(locale text, title text, body text, status text)
        WHERE p.page_type='about' AND p.status<>'archived'
+         AND revision.reason='page.published'
          AND (p.effective_at IS NULL OR p.effective_at<=now())
          AND translation.locale='en' AND translation.status='published'`,
     );
@@ -83,17 +82,19 @@ export class EditorialService {
     return { content, publishedAt: content ? new Date(published.publishedAt).toISOString() : null };
   }
 
-  async getAboutDraft(actorUserId: string, manager: EntityManager = this.dataSource.manager) {
+  async getAboutDraft(manager: EntityManager = this.dataSource.manager) {
     const [page] = await manager.query<AboutDraftRow[]>(
       `SELECT p.status, t.title, t.body, t.status AS "translationStatus",
-              t.translator_user_id AS "authorId",
               COALESCE(revisions.latest,0)::int AS revision,
               revisions.published_at AS "publishedAt"
        FROM managed_pages p
        LEFT JOIN managed_page_translations t ON t.managed_page_id=p.id AND t.locale='en'
        LEFT JOIN LATERAL (
          SELECT max(revision) AS latest,
-                max(created_at) FILTER (WHERE reason='page.published') AS published_at
+                max(created_at) FILTER (WHERE reason='page.published' AND revision > COALESCE((
+                  SELECT max(hidden.revision) FROM managed_page_revisions hidden
+                  WHERE hidden.managed_page_id=p.id AND hidden.reason='page.about-unpublished'
+                ),0)) AS published_at
          FROM managed_page_revisions WHERE managed_page_id=p.id
        ) revisions ON true
        WHERE p.page_type='about'`,
@@ -109,7 +110,7 @@ export class EditorialService {
       publishedAt: page?.publishedAt ? new Date(page.publishedAt).toISOString() : null,
       archived: page?.status === 'archived',
       hasDraft,
-      canPublish: hasDraft && Boolean(page?.authorId) && page?.authorId !== actorUserId,
+      canPublish: hasDraft,
     };
   }
 
@@ -132,17 +133,15 @@ export class EditorialService {
         page.id,
       ]);
       await this.revise(manager, 'page', page.id, actorUserId, 'page.about-draft');
-      return this.getAboutDraft(actorUserId, manager);
+      return this.getAboutDraft(manager);
     });
   }
 
   async publishAbout(actorUserId: string, expectedRevision: number) {
     return this.dataSource.transaction(async (manager) => {
       const page = await this.lockAbout(manager, expectedRevision);
-      const draft = await this.getAboutDraft(actorUserId, manager);
+      const draft = await this.getAboutDraft(manager);
       if (!draft.hasDraft) throw new ConflictException('Save an About draft before publishing.');
-      if (!draft.canPublish)
-        throw new ForbiddenException('Another admin must review the About draft.');
       await manager.query(
         `UPDATE managed_page_translations SET status='published',reviewer_user_id=$2,updated_at=now()
          WHERE managed_page_id=$1 AND locale='en'`,
@@ -154,7 +153,26 @@ export class EditorialService {
         [page.id, actorUserId],
       );
       await this.revise(manager, 'page', page.id, actorUserId, 'page.published');
-      return this.getAboutDraft(actorUserId, manager);
+      return this.getAboutDraft(manager);
+    });
+  }
+
+  async unpublishAbout(actorUserId: string, expectedRevision: number) {
+    return this.dataSource.transaction(async (manager) => {
+      const page = await this.lockAbout(manager, expectedRevision);
+      const state = await this.getAboutDraft(manager);
+      if (!state.publishedAt) throw new ConflictException('The About page is already offline.');
+      await manager.query(
+        `UPDATE managed_page_translations SET status='draft',reviewer_user_id=NULL,updated_at=now()
+         WHERE managed_page_id=$1 AND locale='en' AND status='published'`,
+        [page.id],
+      );
+      await manager.query(
+        `UPDATE managed_pages SET status='draft',published_at=NULL,reviewed_by_user_id=NULL,updated_at=now() WHERE id=$1`,
+        [page.id],
+      );
+      await this.revise(manager, 'page', page.id, actorUserId, 'page.about-unpublished');
+      return this.getAboutDraft(manager);
     });
   }
 
@@ -533,7 +551,7 @@ export class EditorialService {
 
   private async assertLegacyAbout(reader: EntityManager | DataSource, id: string) {
     const [managed] = await reader.query(
-      `SELECT 1 FROM managed_page_revisions WHERE managed_page_id=$1 AND reason='page.about-draft' LIMIT 1`,
+      `SELECT 1 FROM managed_page_revisions WHERE managed_page_id=$1 AND reason IN ('page.about-draft','page.about-unpublished') LIMIT 1`,
       [id],
     );
     if (managed) throw new ConflictException('Use the About editor to change this page.');

@@ -26,6 +26,7 @@ describe('EditorialController HTTP requests and authorization', () => {
     getPublishedAbout: vi.fn(),
     saveAbout: vi.fn(),
     publishAbout: vi.fn(),
+    unpublishAbout: vi.fn(),
   };
 
   const mockSecurityAuditService = {
@@ -53,7 +54,7 @@ describe('EditorialController HTTP requests and authorization', () => {
           user: { id: 'teacher-1', role: UserRole.TEACHER, status: UserStatus.ACTIVE },
           session: {
             id: 'sess-teacher',
-            csrfTokenHash: 'hash',
+            csrfTokenHash: hashToken('valid-csrf'),
             reauthenticatedAt: new Date(),
             mfaVerifiedAt: null,
           },
@@ -182,22 +183,28 @@ describe('EditorialController HTTP requests and authorization', () => {
       expect(mockEditorialService.getAboutDraft).not.toHaveBeenCalled();
     });
 
-    it('restricts the draft to admins', async () => {
+    it('allows teachers and admins to load the private draft', async () => {
       const path = '/api/v1/editorial/about';
       const guest = await app.inject({ method: 'GET', url: path });
+      const visitor = await app.inject({
+        method: 'GET',
+        url: path,
+        cookies: { gk_session: 'visitor-session' },
+      });
+      expect(guest.statusCode).toBe(401);
+      expect(visitor.statusCode).toBe(403);
+      expect(mockEditorialService.getAboutDraft).not.toHaveBeenCalled();
+      mockEditorialService.getAboutDraft.mockResolvedValue({ content, revision: 1 });
       const teacher = await app.inject({
         method: 'GET',
         url: path,
         cookies: { gk_session: 'teacher-session' },
       });
-      expect(guest.statusCode).toBe(401);
-      expect(teacher.statusCode).toBe(403);
-      expect(mockEditorialService.getAboutDraft).not.toHaveBeenCalled();
-      mockEditorialService.getAboutDraft.mockResolvedValue({ content, revision: 1 });
+      expect(teacher.statusCode).toBe(200);
       const admin = await app.inject({ method: 'GET', url: path, cookies });
       expect(admin.statusCode).toBe(200);
       expect(admin.headers['cache-control']).toBe('private, no-store');
-      expect(mockEditorialService.getAboutDraft).toHaveBeenCalledWith('admin-1');
+      expect(mockEditorialService.getAboutDraft).toHaveBeenCalledWith();
     });
 
     it('requires CSRF and validates public links and profile fields before saving', async () => {
@@ -228,16 +235,47 @@ describe('EditorialController HTTP requests and authorization', () => {
       expect(mockEditorialService.saveAbout).toHaveBeenCalledWith('admin-1', payload);
     });
 
-    it('enforces CSRF and forwards the reviewed revision on publish', async () => {
-      const url = '/api/v1/editorial/about/publish';
-      const payload = { expectedRevision: 7 };
-      expect((await app.inject({ method: 'POST', url, cookies, payload })).statusCode).toBe(403);
-      mockEditorialService.publishAbout.mockResolvedValue({ revision: 8 });
-      expect(
-        (await app.inject({ method: 'POST', url, cookies, headers, payload })).statusCode,
-      ).toBe(201);
-      expect(mockEditorialService.publishAbout).toHaveBeenCalledWith('admin-1', 7);
-    });
+    it.each(['publish', 'unpublish'] as const)(
+      'allows teachers and admins to %s with CSRF',
+      async (action) => {
+        const url = '/api/v1/editorial/about/' + action;
+        const payload = { expectedRevision: 7 };
+        const handler =
+          action === 'publish'
+            ? mockEditorialService.publishAbout
+            : mockEditorialService.unpublishAbout;
+        handler.mockResolvedValue({ revision: 8 });
+        expect((await app.inject({ method: 'POST', url, cookies, payload })).statusCode).toBe(403);
+        expect(
+          (
+            await app.inject({
+              method: 'POST',
+              url,
+              cookies: { ...cookies, gk_session: 'visitor-session' },
+              headers,
+              payload,
+            })
+          ).statusCode,
+        ).toBe(403);
+        expect(handler).not.toHaveBeenCalled();
+        expect(
+          (await app.inject({ method: 'POST', url, cookies, headers, payload })).statusCode,
+        ).toBe(201);
+        expect(
+          (
+            await app.inject({
+              method: 'POST',
+              url,
+              cookies: { ...cookies, gk_session: 'teacher-session' },
+              headers,
+              payload,
+            })
+          ).statusCode,
+        ).toBe(201);
+        expect(handler).toHaveBeenCalledWith('admin-1', 7);
+        expect(handler).toHaveBeenCalledWith('teacher-1', 7);
+      },
+    );
   });
 
   describe('GET /api/v1/editorial/news', () => {

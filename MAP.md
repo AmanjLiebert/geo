@@ -279,7 +279,8 @@ Exactly three application roles exist. They map to fixed, tested permission bund
 | Create/edit scientific drafts | No | Yes | Yes |
 | Manage translations, evidence, location, media, and research | No | Yes | Yes |
 | Review, publish, archive, and restore scientific content | No | Yes | Yes |
-| Manage reviewed news and site pages | No | No | Yes |
+| Edit, publish, and unpublish the About page | No | Yes | Yes |
+| Manage reviewed news and other site pages | No | No | Yes |
 | Manage user accounts and the three role assignments | No | No | Yes, simple controls |
 | Manage optional future shop | No | No | Yes, when enabled |
 | Manage category/subcategory content | No | Yes | Yes |
@@ -609,7 +610,7 @@ frontend/src
 │       ├── research
 │       ├── translations and evidence
 │       ├── geography and media
-│       └── admin-only news, managed pages, organization, users, and optional shop
+│       └── About for teachers and admins, with news, other managed pages, organization, users, and optional shop for admins
 ├── components
 │   ├── existing shared visual components
 │   └── feature-specific interactive components

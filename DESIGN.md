@@ -101,7 +101,7 @@ The interface must:
 - The only application roles are visitor, teacher, and admin. Anonymous browsing is not a separate role.
 - A visitor browses published content and, when signed in, saves or removes geological records from a private watch-later list.
 - A teacher manages geological records and research, including translations, evidence, locations, media, review, publication, archive, and restore.
-- An admin can do everything a teacher can and receives a small additional area for user activation/invitations, news, managed pages, organization information, and an optional future shop.
+- Teachers and admins can edit, publish, and take the About page offline. Admins also manage user activation and invitations, news, other managed pages, organization information, and an optional future shop.
 - Teacher and admin use the same scientific workspace. Do not duplicate or complicate the record flow for admin.
 - Teachers and admins can manage categories, subcategories, their record types, and the fields shown for new records. Dashboard role assignments remain limited to the three fixed roles.
 - Hide irrelevant unavailable actions when that improves clarity, but explain a disabled action when the user reasonably expects access.

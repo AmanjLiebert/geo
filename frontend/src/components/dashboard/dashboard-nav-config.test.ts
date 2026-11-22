@@ -47,10 +47,11 @@ describe("getDashboardNavigation", () => {
 
   // ----- teacher -----
   describe("teacher", () => {
-    it("receives the scientific section only", () => {
+    it("receives the scientific section and a link to edit About", () => {
       const sections = allSectionIds("teacher");
       expect(sections).toContain("scientific");
-      expect(sections).not.toContain("operational");
+      const operations = getDashboardNavigation("teacher").sections.find((section) => section.id === "operational");
+      expect(operations?.items.map((item) => item.href)).toEqual(["/dashboard/site-pages/about"]);
     });
 
     it("receives Records and Research items with active dashboard routes", () => {
