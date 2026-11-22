@@ -6,12 +6,14 @@ This file is the small, durable index for delegated work. It is not a combined p
 
 | Field | Value |
 | --- | --- |
-| Task | Direct About publication |
-| Task folder | `docs/agent-work/about-direct-publication/` |
+| Task | Fix direct About publication in PostgreSQL |
+| Task folder | `docs/agent-work/about-publication-integrity/` |
 | Status | `IMPLEMENTED_AWAITING_REVIEW` |
 | Implementer | Codex |
 | Reviewer | Independent review pending |
-| Plan gate | Teacher and admin publishing and unpublishing with protected writes and recoverable history. |
+| Plan gate | Test the real publication triggers, preserve safeguards on other page types, and verify the local migration. |
+
+The direct About workflow remains `IMPLEMENTED_AWAITING_REVIEW` in `docs/agent-work/about-direct-publication/`. This migration resolves its conflict with the existing database triggers.
 
 The original managed About implementation remains `IMPLEMENTED_AWAITING_REVIEW` in `docs/agent-work/managed-about-page/`. Direct About publication supersedes the earlier two-admin workflow.
 
