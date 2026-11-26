@@ -40,8 +40,25 @@
 .readyState { color: var(--shale); }
 
 .rowActions { grid-area: actions; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
-.structureAction { min-height: 40px; display: inline-flex; align-items: center; padding: 6px 9px; color: var(--shale); font-weight: 800; }
-.editAction, .restoreAction { min-width: 72px; min-height: 40px; padding: 7px 11px; background: var(--shale); font-family: inherit; text-transform: none; }
+.structureAction {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border: 2px solid var(--carbon);
+  border-radius: 4px;
+  background: var(--limestone);
+  color: var(--carbon);
+  box-shadow: 2px 2px 0 var(--carbon);
+  font-weight: 800;
+  text-decoration: none;
+}
+.structureAction svg { flex: 0 0 auto; }
+.structureAction:hover { background: var(--fossil); }
+.structureAction:focus-visible { outline: 3px solid var(--iron); outline-offset: 3px; }
+.editAction, .restoreAction { min-width: 72px; min-height: 44px; padding: 7px 11px; background: var(--iron); font-family: inherit; text-transform: none; }
 .restoreAction { cursor: pointer; }
 .restoreAction:disabled { opacity: .48; cursor: not-allowed; }
 .actionMenu { position: relative; }
@@ -63,11 +80,12 @@
 .error { border-color: var(--iron); background: #fff4f0; }
 .success { background: #edf4ef; }
 
-@media (max-width: 960px) {
-  .categoryRow, .childRow { grid-template-columns: 42px 56px minmax(160px, 1fr) auto; grid-template-areas: "toggle image identity actions" "toggle image state actions"; }
+@media (max-width: 1100px) {
+  .categoryRow, .childRow { grid-template-columns: 42px 56px minmax(0, 1fr) auto; grid-template-areas: "toggle image identity state" ". . actions actions"; }
   .childRow { padding-inline-start: 30px; }
   .thumbnail, .childRow .thumbnail { width: 56px; }
   .stateCell { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; }
+  .rowActions { justify-content: flex-start; }
 }
 
 @media (max-width: 760px) {
@@ -80,6 +98,6 @@
   .thumbnail, .childRow .thumbnail { width: 52px; }
   .identityLine { align-items: flex-start; flex-direction: column; gap: 3px; }
   .identity p { display: -webkit-box; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-  .rowActions { justify-content: flex-start; }
+  .structureAction { justify-content: flex-start; }
   .actionPanel { inset-inline-start: 0; inset-inline-end: auto; width: min(330px, calc(100vw - 72px)); }
 }

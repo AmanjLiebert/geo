@@ -45,7 +45,7 @@ export function ReferenceList({ items }: { items: ContentReference[] }) {
 
 export function SearchResultCard({ result }: { result: SearchResult }) {
   return <Link className="search-result-card" href={result.href}>
-    <div><Image src={result.image.src} alt="" fill sizes="150px" /></div>
+    <div>{result.image.src && <Image src={result.image.src} alt="" fill sizes="150px" />}</div>
     <article><span>{result.kind} · {result.context}</span><h3>{result.title}</h3><p>{result.summary}</p></article>
     <ArrowUpRight aria-hidden="true" />
   </Link>;

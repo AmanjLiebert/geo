@@ -1,16 +1,19 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/safe-link";
 import { useRouter } from "next/navigation";
-import { FormEvent, useState } from "react";
+import { FormEvent, useRef, useState } from "react";
 import {
   createManagedCategory,
+  getDashboardCategoryImageId,
   saveCategoryEdit,
   uploadCategoryImage,
   type ManagedCategory,
 } from "@/lib/category-management-api";
 import { DashboardApiError } from "@/lib/dashboard-api";
 import { CategoryImageInput } from "./category-image-input";
+import { ConfirmationDialog } from "../confirmation-dialog";
+import { useUnsavedChanges } from "../use-unsaved-changes";
 import styles from "./category-management.module.css";
 
 export function CategoryEditor({
@@ -37,19 +40,23 @@ export function CategoryEditor({
   const [rights, setRights] = useState("");
   const [removeImage, setRemoveImage] = useState(false);
   const [savedImageId, setSavedImageId] = useState(
-    pending?.imageMediaAssetId ?? category?.imageMediaAssetId ?? null,
+    category ? getDashboardCategoryImageId(category) : null,
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [publicationRequested, setPublicationRequested] = useState(false);
   const existingImageId = savedImageId;
+  const formRef = useRef<HTMLFormElement>(null);
+  const publishIntent = useRef(false);
+  const snapshot = JSON.stringify({ title, summary, description, position, parentId });
+  const [savedSnapshot, setSavedSnapshot] = useState(snapshot);
+  const leaving = useUnsavedChanges(snapshot !== savedSnapshot || Boolean(image || rights || removeImage));
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const submitter = (event.nativeEvent as SubmitEvent).submitter;
-    const saveAsDraft =
-      submitter instanceof HTMLButtonElement && submitter.dataset.intent === "draft";
-    const publishAfterSave = mode === "edit" && !saveAsDraft;
+    if (busy) return;
+    const publishAfterSave = mode === "edit" && publishIntent.current;
     setBusy(true);
     setError("");
     setMessage("");
@@ -70,6 +77,9 @@ export function CategoryEditor({
           parentId: parentId || undefined,
           imageMediaAssetId: uploadedId,
         });
+        setSavedSnapshot(snapshot);
+        setImage(null);
+        setRights("");
         router.push(`/dashboard/categories#category-${encodeURIComponent(parentId || id)}`);
         return;
       }
@@ -84,6 +94,7 @@ export function CategoryEditor({
         position,
       }, publishAfterSave);
       setImage(null);
+      setSavedSnapshot(snapshot);
       setSavedImageId(nextImageId);
       setRights("");
       setRemoveImage(false);
@@ -112,8 +123,18 @@ export function CategoryEditor({
     }
   }
 
+  function confirmPublication() {
+    setPublicationRequested(false);
+    publishIntent.current = true;
+    try {
+      formRef.current?.requestSubmit();
+    } finally {
+      publishIntent.current = false;
+    }
+  }
+
   return (
-    <main className={styles.workspace}>
+    <div className={styles.workspace}>
       <Link href="/dashboard/categories" className={styles.backLink}>
         ← Back to categories
       </Link>
@@ -122,13 +143,13 @@ export function CategoryEditor({
         <p>
           {mode === "create"
             ? (parent ? `Add a subcategory under ${parent.name}.` : "Create a top-level subject or place a subcategory under an existing subject.")
-            : "Save and publish to update the public website, or keep unfinished work as a private draft."}
+            : "Save a private draft, or explicitly publish when the category is ready for visitors."}
         </p>
       </header>
       <section className={styles.panel}>
         {error && <p className={styles.error} role="alert">{error}</p>}
         {message && <p className={styles.success} role="status">{message}</p>}
-        <form className={styles.form} onSubmit={(event) => void submit(event)}>
+        <form ref={formRef} className={styles.form} onSubmit={(event) => void submit(event)}>
           {mode === "create" && (
             <label>
               Place under
@@ -174,28 +195,39 @@ export function CategoryEditor({
           />
           <div className={styles.formActions}>
             <button type="submit" className={styles.primaryButton} disabled={busy}>
-              {busy
-                ? "Saving…"
-                : mode === "create"
-                  ? "Save category draft"
-                  : category?.publicationStatus === "published"
-                    ? "Save and publish changes"
-                    : "Save and publish"}
+              {busy ? "Saving…" : "Save draft"}
             </button>
             {mode === "edit" && (
               <button
-                type="submit"
-                data-intent="draft"
+                type="button"
                 className={styles.secondaryButton}
                 disabled={busy}
+                onClick={() => {
+                  if (formRef.current?.reportValidity()) setPublicationRequested(true);
+                }}
               >
-                Save draft
+                Save and publish
               </button>
             )}
             <Link href="/dashboard/categories" className={styles.cancelButton}>Cancel</Link>
           </div>
         </form>
       </section>
-    </main>
+      {publicationRequested && <ConfirmationDialog
+        title={`Publish “${title.trim()}”?`}
+        message="Your changes will be saved and made visible on the public website if publication succeeds."
+        confirmLabel="Publish category"
+        onCancel={() => setPublicationRequested(false)}
+        onConfirm={confirmPublication}
+      />}
+      {leaving.pendingExit && <ConfirmationDialog
+        title="Discard unsaved changes?"
+        message="Changes to this category since the last save will be lost."
+        cancelLabel="Keep editing"
+        confirmLabel="Discard changes"
+        onCancel={leaving.keepEditing}
+        onConfirm={leaving.discardChanges}
+      />}
+    </div>
   );
 }

@@ -63,6 +63,7 @@ export class PublicScientificContentController {
       query.limit ?? 20,
       query.offset ?? 0,
       query.category,
+      query.q,
     );
   }
 

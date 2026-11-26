@@ -1,13 +1,17 @@
 "use client";
 
-import { ChevronDown, ChevronRight, FolderTree, Plus, Search } from "lucide-react";
-import Link from "next/link";
+import { ChevronDown, ChevronRight, FolderTree, ListChecks, Plus, Search } from "lucide-react";
+import Link from "@/components/safe-link";
+import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
+import listStyles from "@/components/dashboard/dashboard-list.module.css";
 import { useEffect, useMemo, useState } from "react";
 import { CategoryImagePreview } from "@/components/dashboard/category-management/category-image-preview";
+import { ConfirmationDialog } from "@/components/dashboard/confirmation-dialog";
 import {
   changeCategoryArchive,
   getCategoryActions,
   getCategoryBadgeState,
+  getDashboardCategoryImageId,
   listManagedCategories,
   previewCategoryArchive,
   publishCategory,
@@ -31,6 +35,7 @@ export default function CategoriesPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [publication, setPublication] = useState<ManagedCategory | null>(null);
 
   async function refresh() {
     setLoading(true);
@@ -146,7 +151,7 @@ export default function CategoriesPage() {
     return <span className={`${styles.badge} ${styles[`badge_${badge}`]}`}>{label}</span>;
   }
 
-  function CategoryRow({ item, child = false, childCount = 0, open = false, onToggle }: {
+  function renderCategoryRow({ item, child = false, childCount = 0, open = false, onToggle }: {
     item: ManagedCategory;
     child?: boolean;
     childCount?: number;
@@ -155,11 +160,11 @@ export default function CategoriesPage() {
   }) {
     const parent = items.find((candidate) => candidate.id === item.parentId);
     const actions = getCategoryActions(item, child, parent);
-    const imageId = item.draftRevision?.imageMediaAssetId ?? item.imageMediaAssetId;
+    const imageId = getDashboardCategoryImageId(item);
     const hasLifecycleActions = actions.canPublish || actions.canUnpublish || actions.canRemove;
 
     return (
-      <article id={`category-${item.id}`} className={`${styles.categoryRow} ${child ? styles.childRow : ""}`}>
+      <article key={item.id} id={`category-${item.id}`} className={`${styles.categoryRow} ${child ? styles.childRow : ""}`}>
         {onToggle ? (
           <button className={styles.expandButton} type="button" onClick={onToggle} aria-expanded={open} aria-label={`${open ? "Collapse" : "Expand"} ${item.name}`}>
             {open ? <ChevronDown aria-hidden="true" /> : <ChevronRight aria-hidden="true" />}
@@ -186,12 +191,30 @@ export default function CategoriesPage() {
         </div>
 
         <div className={styles.rowActions}>
-          {actions.canEdit && <Link className={styles.editAction} href={`/dashboard/categories/edit?categoryId=${encodeURIComponent(item.id)}`}>Edit</Link>}
+          {actions.canEdit && (
+            <Link className={styles.editAction} href={`/dashboard/categories/edit?categoryId=${encodeURIComponent(item.id)}`}>
+              Edit {child ? "subcategory" : "category"}
+            </Link>
+          )}
           {!child && actions.canEdit && (
-            <Link className={styles.structureAction} href={`/dashboard/categories/new?parentId=${encodeURIComponent(item.id)}`} aria-label={`Add subcategory to ${item.name}`}>Add subcategory</Link>
+            <Link
+              className={styles.structureAction}
+              href={`/dashboard/categories/new?parentId=${encodeURIComponent(item.id)}`}
+              aria-label={`Add subcategory to ${item.name}`}
+            >
+              <Plus size={18} aria-hidden="true" />
+              Add subcategory
+            </Link>
           )}
           {actions.canEdit && (
-            <Link className={styles.structureAction} href={`/dashboard/categories/record-types?categoryId=${encodeURIComponent(item.id)}`} aria-label={`Record types in ${item.name}`}>Record types</Link>
+            <Link
+              className={styles.structureAction}
+              href={`/dashboard/categories/record-types?categoryId=${encodeURIComponent(item.id)}`}
+              aria-label={`Manage record types in ${item.name}`}
+            >
+              <ListChecks size={18} aria-hidden="true" />
+              Manage record types
+            </Link>
           )}
           {actions.canRestore && <button className={styles.restoreAction} type="button" disabled={busyId === item.id || actions.isRestoreDisabled} onClick={() => void handleArchive(item)}>Restore</button>}
           {hasLifecycleActions && (
@@ -204,7 +227,7 @@ export default function CategoriesPage() {
                     <ul>{item.readiness.issues.map((issue) => <li key={`${item.id}-${issue.code}`}>{issue.message}</li>)}</ul>
                   </section>
                 )}
-                {actions.canPublish && <button className={styles.publishAction} type="button" disabled={busyId === item.id || actions.isPublishDisabled} onClick={() => void handlePublish(item)}>{actions.publishLabel}</button>}
+                {actions.canPublish && <button className={styles.publishAction} type="button" disabled={busyId === item.id || actions.isPublishDisabled} onClick={() => setPublication(item)}>{actions.publishLabel}</button>}
                 {actions.canUnpublish && <button type="button" disabled={busyId === item.id} onClick={() => void handleUnpublish(item)}>Unpublish</button>}
                 {actions.canRemove && <button className={styles.dangerAction} type="button" disabled={busyId === item.id} onClick={() => void handleArchive(item)}>Remove</button>}
               </div>
@@ -216,20 +239,16 @@ export default function CategoriesPage() {
   }
 
   return (
-    <main className={styles.page}>
-      <header className={styles.pageHeader}>
-        <div className={styles.titleGroup}>
-          <div className={styles.titleIcon} aria-hidden="true"><FolderTree /></div>
-          <div><h1>Categories</h1><p>Find a category, open its subcategories, or update its content.</p></div>
-        </div>
-        <Link href="/dashboard/categories/new" className={styles.addButton}><Plus size={18} aria-hidden="true" /> Add category</Link>
-      </header>
+    <div className={styles.page}>
+      <DashboardPageHeader icon={FolderTree} title="Categories" description="Find geological categories, edit their details, and manage record types." action={
+        <Link href="/dashboard/categories/new" className={listStyles.buttonPrimary}><Plus size={18} aria-hidden="true" /> Add category</Link>
+      } />
 
       {error && <p className={styles.error} role="alert">{error}</p>}
       {message && <p className={styles.success} role="status">{message}</p>}
 
       <section className={styles.toolbar} aria-label="Category filters">
-        <label className={styles.searchField}><span>Find a category</span><span className={styles.searchControl}><Search size={18} aria-hidden="true" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search title or summary" /></span></label>
+        <label className={styles.searchField}><span>Find a category</span><span className={styles.searchControl}><Search size={18} aria-hidden="true" /><input value={query} onChange={(event) => setQuery(event.target.value)} type="search" name="query" placeholder="Search title or summary…" /></span></label>
         <label className={styles.filterField}><span>Show</span><select value={status} onChange={(event) => setStatus(event.target.value as CategoryBrowserStatus)}><option value="all">All categories</option><option value="draft">Draft</option><option value="published">Published</option><option value="unpublished">Unpublished</option><option value="archived">Removed</option></select></label>
         <p className={styles.resultCount}>{visibleItems.length} {visibleItems.length === 1 ? "result" : "results"}</p>
       </section>
@@ -244,13 +263,23 @@ export default function CategoriesPage() {
             const isExpanded = shouldRevealCategoryChildren(expanded.has(root.id), query, status);
             return (
               <section key={root.id} className={styles.branch}>
-                <CategoryRow item={root} childCount={totalChildCount} open={isExpanded} onToggle={totalChildCount > 0 ? () => toggle(root.id) : undefined} />
-                {children.length > 0 && isExpanded && <div className={styles.children} role="group" aria-label={`${root.name} subcategories`}>{children.map((child) => <CategoryRow key={child.id} item={child} child />)}</div>}
+                {renderCategoryRow({ item: root, childCount: totalChildCount, open: isExpanded, onToggle: totalChildCount > 0 ? () => toggle(root.id) : undefined })}
+                {children.length > 0 && isExpanded && <div className={styles.children} role="group" aria-label={`${root.name} subcategories`}>{children.map((child) => renderCategoryRow({ item: child, child: true }))}</div>}
               </section>
             );
           })}
         </div>
       )}
-    </main>
+      {publication && <ConfirmationDialog
+        title={`Publish “${publication.name}”?`}
+        message="The saved category will become visible on the public website if publication succeeds."
+        confirmLabel="Publish category"
+        onCancel={() => setPublication(null)}
+        onConfirm={() => {
+          setPublication(null);
+          void handlePublish(publication);
+        }}
+      />}
+    </div>
   );
 }

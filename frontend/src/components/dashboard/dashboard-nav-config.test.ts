@@ -102,10 +102,11 @@ describe("getDashboardNavigation", () => {
       expect(researchItem?.href).toBe("/dashboard/research");
     });
 
-    it("receives News, Site pages, and Users with active dashboard routes", () => {
+    it("receives About, News, Site pages, and Users with active dashboard routes", () => {
       const nav = getDashboardNavigation("admin");
       const operationalSection = nav.sections.find((s) => s.id === "operational");
       expect(operationalSection).toBeDefined();
+      expect(operationalSection?.items.find((item) => item.id === "about-page")?.href).toBe("/dashboard/site-pages/about");
 
       const newsItem = operationalSection!.items.find((i) => i.id === "news");
       expect(newsItem?.href).toBe("/dashboard/news");
@@ -187,6 +188,7 @@ describe("isDashboardNavItemCurrent", () => {
       "/dashboard/records/record-id/edit",
       "/dashboard/research",
       "/dashboard/research/research-id",
+      "/dashboard/site-pages/about",
     ];
 
     for (const role of ["teacher", "admin"] as const) {

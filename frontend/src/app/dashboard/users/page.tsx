@@ -14,8 +14,10 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { FormEvent, Suspense, useEffect, useState } from "react";
+import { FormEvent, Suspense, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useAuth } from "@/components/auth-provider";
+import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
+import listStyles from "@/components/dashboard/dashboard-list.module.css";
 import styles from "./page.module.css";
 
 const apiBaseUrl = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "").replace(/\/$/, "");
@@ -77,6 +79,7 @@ function UsersDashboardContent() {
   const isAdmin = user?.role === "admin";
 
   const [activeTab, setActiveTab] = useState<"invitations" | "users">("invitations");
+  const [keyboardTab, setKeyboardTab] = useState<"invitations" | "users" | null>(null);
 
   // Invitations state
   const [invitations, setInvitations] = useState<InvitationItem[]>([]);
@@ -99,6 +102,11 @@ function UsersDashboardContent() {
   // Success invite link state
   const [newInviteLink, setNewInviteLink] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
+  const inviteTriggerRef = useRef<HTMLButtonElement>(null);
+  const inviteFormTitleRef = useRef<HTMLHeadingElement>(null);
+  const inviteResultTitleRef = useRef<HTMLHeadingElement>(null);
+  const inviteLinkRef = useRef<HTMLInputElement>(null);
 
   // Revoke confirm state
   const [revokingId, setRevokingId] = useState<string | null>(null);
@@ -175,10 +183,51 @@ function UsersDashboardContent() {
   }, [isAdmin]);
 
   function switchTab(tab: "invitations" | "users") {
+    setKeyboardTab(null);
     setActiveTab(tab);
     if (tab === "users" && usersList.length === 0 && !usersLoading) {
       loadUsers();
     }
+  }
+
+  function focusTab(event: KeyboardEvent<HTMLDivElement>) {
+    const tabs = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+    const current = tabs.findIndex((tab) => tab === event.target);
+    if (current < 0) return;
+    let index: number;
+    switch (event.key) {
+      case "ArrowLeft":
+      case "ArrowRight": index = 1 - current; break;
+      case "Home": index = 0; break;
+      case "End": index = 1; break;
+      default: return;
+    }
+    event.preventDefault();
+    setKeyboardTab(index === 0 ? "invitations" : "users");
+    tabs[index]?.focus();
+  }
+
+  useEffect(() => {
+    if (isFormOpen) inviteFormTitleRef.current?.focus();
+  }, [isFormOpen]);
+
+  useEffect(() => {
+    if (newInviteLink) inviteResultTitleRef.current?.focus();
+  }, [newInviteLink]);
+
+  function openInvitationForm() {
+    if (isFormOpen) {
+      inviteFormTitleRef.current?.focus();
+      return;
+    }
+    setIsFormOpen(true);
+    setFormError(null);
+    setNewInviteLink(null);
+  }
+
+  function closeInvitationForm() {
+    setIsFormOpen(false);
+    inviteTriggerRef.current?.focus();
   }
 
   async function handleCreateInvitation(event: FormEvent) {
@@ -217,12 +266,15 @@ function UsersDashboardContent() {
       const result = (await res.json()) as { token: string };
       const origin = typeof window !== "undefined" ? window.location.origin : "";
       const inviteUrl = `${origin}/account#invite=${encodeURIComponent(result.token)}`;
+      setCopied(false);
+      setCopyFailed(false);
       setNewInviteLink(inviteUrl);
       setRecipient("");
       setIsFormOpen(false);
+      switchTab("invitations");
       loadInvitations();
     } catch {
-      setFormError("Failed to send invitation. Please check your network and try again.");
+      setFormError("Could not create the invitation link. Check your connection and try again.");
     } finally {
       setFormSubmitting(false);
     }
@@ -260,18 +312,21 @@ function UsersDashboardContent() {
     }
   }
 
-  function copyToClipboard(text: string) {
-    if (navigator?.clipboard?.writeText) {
-      navigator.clipboard.writeText(text).then(() => {
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2500);
-      });
+  async function copyToClipboard(text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopyFailed(false);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+      setCopyFailed(true);
+      inviteLinkRef.current?.focus();
     }
   }
 
   if (!isAdmin) {
     return (
-      <main className={styles.container}>
+      <div className={styles.container}>
         <section className={styles.errorState} role="alert">
           <ShieldAlert className={styles.errorIcon} size={24} aria-hidden="true" />
           <div className={styles.errorContent}>
@@ -281,53 +336,39 @@ function UsersDashboardContent() {
             </p>
           </div>
         </section>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className={styles.container}>
-      <header className={styles.header}>
-        <div className={styles.titleArea}>
-          <div className={styles.titleMark} aria-hidden="true">
-            <Users />
-          </div>
-          <div>
-            <h1 className={styles.heading}>Users & Invitations</h1>
-            <p className={styles.subtitle}>
-              Invite and onboard teachers or administrators, and inspect platform users.
-            </p>
-          </div>
-        </div>
-
-        {activeTab === "invitations" && !isFormOpen && (
-          <button
-            type="button"
-            className={styles.primaryAction}
-            onClick={() => {
-              setIsFormOpen(true);
-              setNewInviteLink(null);
-            }}
-          >
-            <UserPlus size={18} aria-hidden="true" /> Invite teacher or admin
-          </button>
-        )}
-      </header>
+    <div className={styles.container}>
+      <DashboardPageHeader icon={Users} title="Users & Invitations" description="Invite teachers and administrators, or look up existing accounts." action={
+        <button
+          type="button"
+          ref={inviteTriggerRef}
+          aria-expanded={isFormOpen}
+          aria-controls={isFormOpen ? "invite-form" : undefined}
+          className={listStyles.buttonPrimary}
+          onClick={openInvitationForm}
+        >
+          <UserPlus size={18} aria-hidden="true" /> Invite teacher or admin
+        </button>
+      } />
 
       {/* Generated invitation link success announcement */}
       {newInviteLink && (
         <section className={styles.tokenCard} aria-live="polite">
-          <div className={styles.tokenHeader}>
+          <h2 className={styles.tokenHeader} ref={inviteResultTitleRef} tabIndex={-1}>
             <Check size={20} aria-hidden="true" />
-            <span>Invitation Created Successfully</span>
-          </div>
+            Invitation link ready
+          </h2>
           <p className={styles.tokenText}>
-            Send this one-time invite link to the recipient. When they open it and sign in (via
-            Google or Phone), their account will automatically be granted the assigned role.
+            Copy this one-time link and share it with the recipient. They receive the assigned role after signing in.
           </p>
           <div className={styles.tokenRow}>
             <input
               type="text"
+              ref={inviteLinkRef}
               readOnly
               value={newInviteLink}
               className={styles.tokenInput}
@@ -339,25 +380,27 @@ function UsersDashboardContent() {
               className={styles.copyButton}
               onClick={() => copyToClipboard(newInviteLink)}
             >
-              {copied ? <Check size={16} /> : <Copy size={16} />}
+              {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
               {copied ? "Copied!" : "Copy link"}
             </button>
           </div>
+          {copyFailed && <p className={styles.tokenText} role="status">The link is selected. Copy it directly from the field.</p>}
         </section>
       )}
 
       {/* Inline Create Invitation Form */}
       {isFormOpen && (
-        <section className={styles.formCard} aria-label="Create invitation form">
+        <section className={styles.formCard} id="invite-form" aria-labelledby="invite-form-title">
           <div className={styles.formHeader}>
-            <h2 className={styles.formTitle}>Invite a New Teacher or Admin</h2>
+            <h2 className={styles.formTitle} id="invite-form-title" ref={inviteFormTitleRef} tabIndex={-1}>Create an invitation link</h2>
             <button
               type="button"
               className={styles.closeButton}
-              onClick={() => setIsFormOpen(false)}
+              onClick={closeInvitationForm}
+              disabled={formSubmitting}
               aria-label="Cancel and close form"
             >
-              <X size={18} />
+              <X size={18} aria-hidden="true" />
             </button>
           </div>
 
@@ -369,6 +412,7 @@ function UsersDashboardContent() {
                 </label>
                 <select
                   id="invite-role"
+                  name="role"
                   className={styles.selectInput}
                   value={role}
                   onChange={(e) => setRole(e.target.value as "teacher" | "admin")}
@@ -380,10 +424,11 @@ function UsersDashboardContent() {
 
               <div className={styles.fieldGroup}>
                 <label htmlFor="invite-recipient-type" className={styles.fieldLabel}>
-                  Delivery channel
+                  Sign-in method
                 </label>
                 <select
                   id="invite-recipient-type"
+                  name="recipientType"
                   className={styles.selectInput}
                   value={recipientType}
                   onChange={(e) => {
@@ -392,16 +437,19 @@ function UsersDashboardContent() {
                   }}
                 >
                   <option value="email">Email address</option>
-                  <option value="phone">Phone number (E.164)</option>
+                  <option value="phone">Phone number with country code</option>
                 </select>
               </div>
 
               <div className={styles.fieldGroup}>
                 <label htmlFor="invite-recipient" className={styles.fieldLabel}>
-                  {recipientType === "email" ? "Recipient email" : "Recipient phone (+964...)"}
+                  {recipientType === "email" ? "Recipient email" : "Recipient phone number"}
                 </label>
                 <input
                   id="invite-recipient"
+                  name="recipient"
+                  autoComplete="off"
+                  spellCheck={false}
                   type={recipientType === "email" ? "email" : "tel"}
                   required
                   placeholder={
@@ -427,12 +475,12 @@ function UsersDashboardContent() {
 
             <div className={styles.formActions}>
               <button type="submit" className={styles.primaryAction} disabled={formSubmitting}>
-                {formSubmitting ? "Generating invitation…" : "Create & generate link"}
+                {formSubmitting ? "Creating invitation link…" : "Create invitation link"}
               </button>
               <button
                 type="button"
                 className={styles.secondaryAction}
-                onClick={() => setIsFormOpen(false)}
+                onClick={closeInvitationForm}
                 disabled={formSubmitting}
               >
                 Cancel
@@ -443,12 +491,17 @@ function UsersDashboardContent() {
       )}
 
       {/* Tabs */}
-      <nav className={styles.tabNav} aria-label="Users and Invitations navigation">
+      <div className={styles.tabNav} role="tablist" aria-label="Users and invitations" onKeyDown={focusTab} onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setKeyboardTab(null);
+      }}>
         <button
+          id="invitations-tab"
           type="button"
           className={`${styles.tabButton} ${activeTab === "invitations" ? styles.tabButtonActive : ""}`}
           onClick={() => switchTab("invitations")}
           aria-selected={activeTab === "invitations"}
+          aria-controls="invitations-panel"
+          tabIndex={(keyboardTab ?? activeTab) === "invitations" ? 0 : -1}
           role="tab"
         >
           <Mail size={16} aria-hidden="true" /> Invitations
@@ -457,10 +510,13 @@ function UsersDashboardContent() {
           )}
         </button>
         <button
+          id="users-tab"
           type="button"
           className={`${styles.tabButton} ${activeTab === "users" ? styles.tabButtonActive : ""}`}
           onClick={() => switchTab("users")}
           aria-selected={activeTab === "users"}
+          aria-controls="users-panel"
+          tabIndex={(keyboardTab ?? activeTab) === "users" ? 0 : -1}
           role="tab"
         >
           <UserCheck size={16} aria-hidden="true" /> Users
@@ -468,212 +524,208 @@ function UsersDashboardContent() {
             <span className={styles.tabBadge}>{usersList.length}</span>
           )}
         </button>
-      </nav>
+      </div>
 
       {/* Tab: Invitations */}
-      {activeTab === "invitations" && (
-        <section aria-label="Invitations list">
-          {invitationsLoading && <UsersLoading label="Loading invitations…" />}
+      <section id="invitations-panel" role="tabpanel" aria-labelledby="invitations-tab" hidden={activeTab !== "invitations"} tabIndex={0}>
+        {invitationsLoading && <UsersLoading label="Loading invitations…" />}
 
-          {!invitationsLoading && invitationsError && (
-            <section className={styles.errorState} role="alert">
-              <AlertTriangle className={styles.errorIcon} size={24} aria-hidden="true" />
-              <div className={styles.errorContent}>
-                <h2 className={styles.errorTitle}>Could not load invitations</h2>
-                <p className={styles.errorText}>{invitationsError}</p>
-                <button
-                  type="button"
-                  onClick={() => loadInvitations()}
-                  className={styles.secondaryAction}
-                  style={{ marginTop: 8 }}
-                >
-                  <RotateCcw size={16} aria-hidden="true" /> Retry
-                </button>
-              </div>
-            </section>
-          )}
-
-          {!invitationsLoading && !invitationsError && invitations.length === 0 && (
-            <section className={styles.emptyState}>
-              <h2 className={styles.emptyTitle}>No invitations found</h2>
-              <p className={styles.emptyText}>
-                No invitations have been created yet. Generate an invitation to onboard a teacher
-                or administrator without requiring a pre-existing account.
-              </p>
+        {!invitationsLoading && invitationsError && (
+          <section className={styles.errorState} role="alert">
+            <AlertTriangle className={styles.errorIcon} size={24} aria-hidden="true" />
+            <div className={styles.errorContent}>
+              <h2 className={styles.errorTitle}>Could not load invitations</h2>
+              <p className={styles.errorText}>{invitationsError}</p>
               <button
                 type="button"
-                className={styles.primaryAction}
-                onClick={() => setIsFormOpen(true)}
+                onClick={() => loadInvitations()}
+                className={styles.secondaryAction}
+                style={{ marginTop: 8 }}
               >
-                <UserPlus size={16} aria-hidden="true" /> Create first invitation
+                <RotateCcw size={16} aria-hidden="true" /> Retry
               </button>
-            </section>
-          )}
+            </div>
+          </section>
+        )}
 
-          {!invitationsLoading && !invitationsError && invitations.length > 0 && (
-            <div className={styles.listContainer}>
-              {invitations.map((inv) => (
-                <article key={inv.id} className={styles.card}>
-                  <div className={styles.cardMain}>
-                    <div className={styles.cardHeader}>
-                      <h3 className={styles.cardRecipient}>
-                        {inv.recipientType === "phone" ? (
-                          <Phone size={14} style={{ display: "inline", marginInlineEnd: 6 }} />
-                        ) : (
-                          <Mail size={14} style={{ display: "inline", marginInlineEnd: 6 }} />
-                        )}
-                        {inv.recipient}
-                      </h3>
-                      <span
-                        className={`${styles.badge} ${
-                          inv.role === "admin" ? styles.badgeAdmin : styles.badgeTeacher
-                        }`}
-                      >
-                        {inv.role === "admin" ? (
-                          <Shield size={10} aria-hidden="true" />
-                        ) : undefined}
-                        {inv.role}
-                      </span>
-                      <span
-                        className={`${styles.badge} ${
-                          inv.status === "pending"
-                            ? styles.badgePending
-                            : inv.status === "accepted"
-                              ? styles.badgeAccepted
-                              : inv.status === "expired"
-                                ? styles.badgeExpired
-                                : styles.badgeRevoked
-                        }`}
-                      >
-                        {inv.status}
-                      </span>
-                    </div>
+        {!invitationsLoading && !invitationsError && invitations.length === 0 && (
+          <section className={styles.emptyState}>
+            <h2 className={styles.emptyTitle}>No invitations found</h2>
+            <p className={styles.emptyText}>
+              No invitations have been created yet. Generate an invitation to onboard a teacher
+              or administrator without requiring a pre-existing account.
+            </p>
+            <button
+              type="button"
+              className={styles.primaryAction}
+              onClick={openInvitationForm}
+            >
+              <UserPlus size={16} aria-hidden="true" /> Create first invitation
+            </button>
+          </section>
+        )}
 
-                    <div className={styles.cardMeta}>
-                      <span>Created {formatDate(inv.createdAt)}</span>
-                      <span>Expires {formatDate(inv.expiresAt)}</span>
-                    </div>
+        {!invitationsLoading && !invitationsError && invitations.length > 0 && (
+          <div className={styles.listContainer}>
+            {invitations.map((inv) => (
+              <article key={inv.id} className={styles.card}>
+                <div className={styles.cardMain}>
+                  <div className={styles.cardHeader}>
+                    <h3 className={styles.cardRecipient}>
+                      {inv.recipientType === "phone" ? (
+                        <Phone size={14} style={{ display: "inline", marginInlineEnd: 6 }} />
+                      ) : (
+                        <Mail size={14} style={{ display: "inline", marginInlineEnd: 6 }} />
+                      )}
+                      {inv.recipient}
+                    </h3>
+                    <span
+                      className={`${styles.badge} ${
+                        inv.role === "admin" ? styles.badgeAdmin : styles.badgeTeacher
+                      }`}
+                    >
+                      {inv.role === "admin" ? (
+                        <Shield size={10} aria-hidden="true" />
+                      ) : undefined}
+                      {inv.role}
+                    </span>
+                    <span
+                      className={`${styles.badge} ${
+                        inv.status === "pending"
+                          ? styles.badgePending
+                          : inv.status === "accepted"
+                            ? styles.badgeAccepted
+                            : inv.status === "expired"
+                              ? styles.badgeExpired
+                              : styles.badgeRevoked
+                      }`}
+                    >
+                      {inv.status}
+                    </span>
                   </div>
 
-                  <div className={styles.cardActions}>
-                    {inv.status === "pending" && (
-                      <>
-                        {confirmRevokeId === inv.id ? (
-                          <div className={styles.confirmRevokeRow}>
-                            <button
-                              type="button"
-                              className={styles.confirmYesButton}
-                              disabled={revokingId === inv.id}
-                              onClick={() => handleRevokeInvitation(inv.id)}
-                            >
-                              {revokingId === inv.id ? "Revoking…" : "Yes, revoke"}
-                            </button>
-                            <button
-                              type="button"
-                              className={styles.confirmNoButton}
-                              disabled={revokingId === inv.id}
-                              onClick={() => setConfirmRevokeId(null)}
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        ) : (
+                  <div className={styles.cardMeta}>
+                    <span>Created {formatDate(inv.createdAt)}</span>
+                    <span>Expires {formatDate(inv.expiresAt)}</span>
+                  </div>
+                </div>
+
+                <div className={styles.cardActions}>
+                  {inv.status === "pending" && (
+                    <>
+                      {confirmRevokeId === inv.id ? (
+                        <div className={styles.confirmRevokeRow}>
                           <button
                             type="button"
-                            className={styles.revokeButton}
-                            onClick={() => setConfirmRevokeId(inv.id)}
+                            className={styles.confirmYesButton}
+                            disabled={revokingId === inv.id}
+                            onClick={() => handleRevokeInvitation(inv.id)}
                           >
-                            Revoke
+                            {revokingId === inv.id ? "Revoking…" : "Yes, revoke"}
                           </button>
-                        )}
-                      </>
-                    )}
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
-        </section>
-      )}
+                          <button
+                            type="button"
+                            className={styles.confirmNoButton}
+                            disabled={revokingId === inv.id}
+                            onClick={() => setConfirmRevokeId(null)}
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          className={styles.revokeButton}
+                          onClick={() => setConfirmRevokeId(inv.id)}
+                        >
+                          Revoke
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
 
       {/* Tab: Users */}
-      {activeTab === "users" && (
-        <section aria-label="Users list">
-          {usersLoading && <UsersLoading label="Loading users…" />}
+      <section id="users-panel" role="tabpanel" aria-labelledby="users-tab" hidden={activeTab !== "users"} tabIndex={0}>
+        {usersLoading && <UsersLoading label="Loading users…" />}
 
-          {!usersLoading && usersError && (
-            <section className={styles.errorState} role="alert">
-              <AlertTriangle className={styles.errorIcon} size={24} aria-hidden="true" />
-              <div className={styles.errorContent}>
-                <h2 className={styles.errorTitle}>Could not load users</h2>
-                <p className={styles.errorText}>{usersError}</p>
-                <button
-                  type="button"
-                  onClick={() => loadUsers()}
-                  className={styles.secondaryAction}
-                  style={{ marginTop: 8 }}
-                >
-                  <RotateCcw size={16} aria-hidden="true" /> Retry
-                </button>
-              </div>
-            </section>
-          )}
-
-          {!usersLoading && !usersError && usersList.length === 0 && (
-            <section className={styles.emptyState}>
-              <h2 className={styles.emptyTitle}>No users registered</h2>
-              <p className={styles.emptyText}>There are no users registered on the platform yet.</p>
-            </section>
-          )}
-
-          {!usersLoading && !usersError && usersList.length > 0 && (
-            <div className={styles.listContainer}>
-              {usersList.map((usr) => (
-                <article key={usr.id} className={styles.card}>
-                  <div className={styles.cardMain}>
-                    <div className={styles.cardHeader}>
-                      <h3 className={styles.cardRecipient}>
-                        {usr.displayName || usr.email || usr.phone || "Unnamed user"}
-                      </h3>
-                      <span
-                        className={`${styles.badge} ${
-                          usr.role === "admin"
-                            ? styles.badgeAdmin
-                            : usr.role === "teacher"
-                              ? styles.badgeTeacher
-                              : styles.badgeVisitor
-                        }`}
-                      >
-                        {usr.role === "admin" ? (
-                          <Shield size={10} aria-hidden="true" />
-                        ) : undefined}
-                        {usr.role}
-                      </span>
-                      <span
-                        className={`${styles.badge} ${
-                          usr.status === "active" ? styles.badgeActive : styles.badgeDisabled
-                        }`}
-                      >
-                        {usr.status}
-                      </span>
-                    </div>
-
-                    <div className={styles.cardMeta}>
-                      {usr.email && <span>Email: {usr.email}</span>}
-                      {usr.phone && <span>Phone: {usr.phone}</span>}
-                      <span>Joined {formatDate(usr.createdAt)}</span>
-                      {usr.lastSignedInAt && (
-                        <span>Last active {formatDate(usr.lastSignedInAt)}</span>
-                      )}
-                    </div>
-                  </div>
-                </article>
-              ))}
+        {!usersLoading && usersError && (
+          <section className={styles.errorState} role="alert">
+            <AlertTriangle className={styles.errorIcon} size={24} aria-hidden="true" />
+            <div className={styles.errorContent}>
+              <h2 className={styles.errorTitle}>Could not load users</h2>
+              <p className={styles.errorText}>{usersError}</p>
+              <button
+                type="button"
+                onClick={() => loadUsers()}
+                className={styles.secondaryAction}
+                style={{ marginTop: 8 }}
+              >
+                <RotateCcw size={16} aria-hidden="true" /> Retry
+              </button>
             </div>
-          )}
-        </section>
-      )}
-    </main>
+          </section>
+        )}
+
+        {!usersLoading && !usersError && usersList.length === 0 && (
+          <section className={styles.emptyState}>
+            <h2 className={styles.emptyTitle}>No users registered</h2>
+            <p className={styles.emptyText}>There are no users registered on the platform yet.</p>
+          </section>
+        )}
+
+        {!usersLoading && !usersError && usersList.length > 0 && (
+          <div className={styles.listContainer}>
+            {usersList.map((usr) => (
+              <article key={usr.id} className={styles.card}>
+                <div className={styles.cardMain}>
+                  <div className={styles.cardHeader}>
+                    <h3 className={styles.cardRecipient}>
+                      {usr.displayName || usr.email || usr.phone || "Unnamed user"}
+                    </h3>
+                    <span
+                      className={`${styles.badge} ${
+                        usr.role === "admin"
+                          ? styles.badgeAdmin
+                          : usr.role === "teacher"
+                            ? styles.badgeTeacher
+                            : styles.badgeVisitor
+                      }`}
+                    >
+                      {usr.role === "admin" ? (
+                        <Shield size={10} aria-hidden="true" />
+                      ) : undefined}
+                      {usr.role}
+                    </span>
+                    <span
+                      className={`${styles.badge} ${
+                        usr.status === "active" ? styles.badgeActive : styles.badgeDisabled
+                      }`}
+                    >
+                      {usr.status}
+                    </span>
+                  </div>
+
+                  <div className={styles.cardMeta}>
+                    {usr.email && <span>Email: {usr.email}</span>}
+                    {usr.phone && <span>Phone: {usr.phone}</span>}
+                    <span>Joined {formatDate(usr.createdAt)}</span>
+                    {usr.lastSignedInAt && (
+                      <span>Last active {formatDate(usr.lastSignedInAt)}</span>
+                    )}
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
   );
 }
 

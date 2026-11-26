@@ -2,7 +2,8 @@
 
 ## Authority
 
-- **OpenCode implements; Codex independently reviews critical work.** The user authorizes priorities, releases, destructive actions, deploy/push/merge, shared-database or production-data changes, and paid external operations.
+- **Codex implements and verifies tasks assigned to it directly.** Codex may invoke or delegate work to OpenCode only when the user explicitly asks Codex to use OpenCode for the current task. The user may use OpenCode independently.
+- The user authorizes priorities, releases, destructive actions, deploy/push/merge, shared-database or production-data changes, and paid external operations.
 - `PLAN.md` owns delivery order/status/gates; `MAP.md` owns product, roles, data, security, and architecture; `DESIGN.md` owns UI/UX; `MEMORY.md` owns the active formal task and statuses. Topic documents own maintenance and operations.
 - Read only the documents and sections named by the assignment. Code/tests describe current implementation; docs describe intent. Report disagreements instead of silently changing either.
 - Do not activate the next planned feature without user authorization.
@@ -17,8 +18,8 @@
 
 - Critical tasks use `docs/agent-work/<task>/` with `01-assignment.md`, `02-implementation-report.md`, and `03-verification.md`; follow `docs/agent-work/README.md`.
 - `MEMORY.md` is the only active-task pointer and owns status names, including `IMPLEMENTED_AWAITING_REVIEW`.
-- OpenCode implements only authorized scope, records truthful evidence, and stops; it cannot self-approve or activate another task.
-- Codex reviews the actual diff and affected source. Critical work remains `IMPLEMENTED_AWAITING_REVIEW` and unreleasable until independent verification passes.
+- The implementer stays within the authorized scope and records the changes and checks. The implementer cannot approve their own critical work or activate another task.
+- An independent reviewer inspects the actual diff and affected source. If Codex implements critical work, it records its verification and leaves independent review pending. Critical work remains `IMPLEMENTED_AWAITING_REVIEW` and unreleasable until independent verification passes.
 - Completed task records are immutable audit history; never rewrite them to imply checks or independence that did not occur.
 
 ## Safety

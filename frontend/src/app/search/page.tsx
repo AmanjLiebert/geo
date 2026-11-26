@@ -1,10 +1,21 @@
 import type { Metadata } from "next";
 import { SearchBrowser } from "@/components/search-browser";
 import { PageIntro } from "@/components/site-shell";
+import { readPublicSearchFilters, searchPublicArchive } from "@/lib/public-search";
 
-export const metadata: Metadata = { title: "Search", description: "Search geological records, locations, research and field observations across Geo-Kurdistan.", alternates: { canonical: "/search" } };
-export default function SearchPage() {
-  return <main><PageIntro eyebrow="Global discovery" title="Search the geological archive" description="Find records by name, locality, geological age or formation, then narrow the result to the kind of evidence you need." />
-    <SearchBrowser />
+export const metadata: Metadata = { title: "Search", description: "Find published geological records and research in Geo-Kurdistan.", alternates: { canonical: "/search" } };
+
+export default async function SearchPage({ searchParams }: PageProps<"/search">) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(await searchParams)) {
+    if (typeof value === "string") params.set(key, value);
+  }
+  const filters = readPublicSearchFilters(params);
+  const filtered = Object.values(filters).some(Boolean);
+  const data = filtered ? await searchPublicArchive(filters) : { results: [], recordsUnavailable: false };
+
+  return <main id="main-content" tabIndex={-1}>
+    <PageIntro eyebrow="Global discovery" title="Search the geological archive" description="Find published records or research showcase entries. Refine by region, geological age or formation." />
+    <SearchBrowser filters={filters} {...data} />
   </main>;
 }

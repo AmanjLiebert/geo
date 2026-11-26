@@ -21,9 +21,9 @@ function storageWith(value: string | null) {
 }
 
 describe("readSidebarPinnedPreference", () => {
-  it("starts collapsed when no preference has been stored", () => {
-    expect(DASHBOARD_SIDEBAR_DEFAULT_PINNED).toBe(false);
-    expect(readSidebarPinnedPreference(storageWith(null))).toBe(false);
+  it("starts expanded when no preference has been stored", () => {
+    expect(DASHBOARD_SIDEBAR_DEFAULT_PINNED).toBe(true);
+    expect(readSidebarPinnedPreference(storageWith(null))).toBe(true);
   });
 
   it("restores the pinned expanded preference", () => {
@@ -35,12 +35,12 @@ describe("readSidebarPinnedPreference", () => {
   });
 
   it("ignores unknown stored values", () => {
-    expect(readSidebarPinnedPreference(storageWith("sideways"))).toBe(false);
+    expect(readSidebarPinnedPreference(storageWith("sideways"))).toBe(true);
   });
 
   it("falls back safely when storage is unavailable", () => {
-    expect(readSidebarPinnedPreference(null)).toBe(false);
-    expect(readSidebarPinnedPreference(undefined)).toBe(false);
+    expect(readSidebarPinnedPreference(null)).toBe(true);
+    expect(readSidebarPinnedPreference(undefined)).toBe(true);
   });
 
   it("falls back safely when reading throws", () => {
@@ -50,7 +50,7 @@ describe("readSidebarPinnedPreference", () => {
       }),
       setItem: vi.fn(),
     };
-    expect(readSidebarPinnedPreference(storage)).toBe(false);
+    expect(readSidebarPinnedPreference(storage)).toBe(true);
   });
 
   it("reads the documented preference key", () => {
@@ -104,9 +104,9 @@ describe("getSidebarPreferenceStorage", () => {
 });
 
 describe("sidebar preference store", () => {
-  it("uses the collapsed default for server rendering and unavailable storage", () => {
-    expect(getSidebarPinnedPreferenceServerSnapshot()).toBe(false);
-    expect(getSidebarPinnedPreferenceSnapshot()).toBe(false);
+  it("uses the expanded default for server rendering and unavailable storage", () => {
+    expect(getSidebarPinnedPreferenceServerSnapshot()).toBe(true);
+    expect(getSidebarPinnedPreferenceSnapshot()).toBe(true);
   });
 
   it("notifies and unsubscribes same-tab listeners", () => {

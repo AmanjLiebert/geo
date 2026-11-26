@@ -5,7 +5,7 @@ import credits from "@/content/category-image-credits.json";
 export const metadata: Metadata = { title: "Image credits" };
 
 export default function ImageCreditsPage() {
-  return <>
+  return <main id="main-content" tabIndex={-1}>
     <PageIntro eyebrow="Image credits" title="Image credits" description="Sources and licences for the main collection images." />
     <section className="shell" style={{ paddingBlock: "2rem" }} aria-label="Collection image credits">
       <p>Images are resized for display and may be cropped in collection cards.</p>
@@ -15,5 +15,5 @@ export default function ImageCreditsPage() {
         <p>Licensed under <a href={image.licenceUrl}>{image.licence}</a>.</p>
       </article>)}
     </section>
-  </>;
+  </main>;
 }

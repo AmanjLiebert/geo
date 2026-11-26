@@ -3,7 +3,7 @@ import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import type { StructureCategory } from "@/lib/dashboard-api";
+import { validateCategoryListResponse, type StructureCategory } from "@/lib/dashboard-api";
 import {
   buildRecordCategoryTree,
   getRecordCategoryPathSlugs,
@@ -129,6 +129,17 @@ describe("buildRecordCategoryTree", () => {
     ]);
     expect(tree[0]?.imageMediaAssetId).toBe("img-1");
     expect(tree[1]?.imageMediaAssetId).toBeNull();
+  });
+
+  it("shows saved draft covers for categories and subcategories, including removals", () => {
+    const { items } = validateCategoryListResponse({ items: [
+      { ...category("root", "Rocks", "rocks", null, 0, "old-root"), draftRevision: { imageMediaAssetId: "new-root" } },
+      { ...category("child", "Basalt", "basalt", "root", 0, "old-child"), draftRevision: { imageMediaAssetId: "new-child" } },
+      { ...category("removed-cover", "Granite", "granite", "root", 1, "old-granite"), draftRevision: { imageMediaAssetId: null } },
+    ] });
+    const [root] = buildRecordCategoryTree(items);
+    expect(root?.imageMediaAssetId).toBe("new-root");
+    expect(root?.children.map((child) => child.imageMediaAssetId)).toEqual(["new-child", null]);
   });
 });
 

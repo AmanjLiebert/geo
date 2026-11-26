@@ -1,13 +1,13 @@
 export const DASHBOARD_SIDEBAR_PREFERENCE_KEY =
   "geo-kurdistan:dashboard-sidebar-pinned";
 
-export const DASHBOARD_SIDEBAR_DEFAULT_PINNED = false;
+export const DASHBOARD_SIDEBAR_DEFAULT_PINNED = true;
 
 type PreferenceStorage = Pick<Storage, "getItem" | "setItem">;
 
 /**
  * Reads the pinned sidebar preference. Storage can be unavailable in privacy
- * modes or restricted embeds; the collapsed rail remains a safe fallback.
+ * modes or restricted embeds; expanded labels remain the default.
  */
 export function readSidebarPinnedPreference(
   storage: PreferenceStorage | null | undefined,

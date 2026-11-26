@@ -290,5 +290,11 @@ describe("record-list-state", () => {
       );
       expect(buildRecordsSignInHref()).toBe("/account");
     });
+
+    it("carries a browsed category without selecting a record type", () => {
+      expect(buildNewRecordHref(null, { categoryId: "fossils" })).toBe(
+        `${RECORD_LIST_PATH}/new?categoryId=fossils`,
+      );
+    });
   });
 });

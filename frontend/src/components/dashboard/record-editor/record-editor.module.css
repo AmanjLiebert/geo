@@ -413,98 +413,53 @@
   color: var(--ink-soft);
 }
 
-/* Radio / selector option grids */
-.optionGrid {
+/* Record setup */
+.recordSetup {
+  width: min(100%, 720px);
+  min-width: 0;
+}
+
+.recordSetupFields,
+.recordTypePicker {
+  min-width: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 14px;
+  gap: 16px;
 }
 
-.optionCard {
-  position: relative;
-  display: flex;
-  flex-direction: column;
+.recordSetupFields .fieldGroup {
+  min-width: 0;
+}
+
+.recordSetupFields .select {
+  font-size: 1rem;
+}
+
+.recordSetupActions {
+  display: grid;
+  justify-items: start;
   gap: 8px;
-  padding: 16px;
-  background: var(--fossil);
-  border: 2px solid var(--carbon);
-  border-radius: var(--neo-radius);
-  cursor: pointer;
-  text-align: left;
-  transition:
-    transform 120ms ease,
-    box-shadow 120ms ease,
-    background-color 120ms ease;
-  min-height: var(--touch-target);
 }
 
-.optionCard:hover {
-  background: var(--limestone);
-  transform: translate(-1px, -1px);
-  box-shadow: 3px 3px 0 var(--carbon);
-}
-
-.optionCard:focus-visible {
-  outline: 3px solid var(--iron);
-  outline-offset: 2px;
-}
-
-.optionCardSelected {
-  composes: optionCard;
-  background: var(--limestone);
-  border-color: var(--carbon);
-  box-shadow: 4px 4px 0 var(--iron);
-}
-
-.optionCardSelected:hover {
-  box-shadow: 4px 4px 0 var(--iron);
-}
-
-.optionHeader {
+.draftNextStep {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 12px;
+  padding: 14px;
+  border-inline-start: 4px solid var(--iron);
+  background: var(--limestone);
+  font-size: 0.9rem;
 }
 
-.optionTitle {
-  font-family: var(--sans);
-  font-size: 16px;
-  font-weight: 800;
-  color: var(--carbon);
+.stepTitle[tabindex] {
+  scroll-margin-block-start: 16px;
 }
 
-.optionDescription {
-  font-size: 13px;
+.draftNextStep p {
+  flex: 1 1 220px;
+  margin: 0;
   line-height: 1.45;
-  color: var(--ink-soft);
-}
-
-.optionHint {
-  font-family: var(--mono);
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--iron);
-}
-
-/* Direct vs Subcategory branch chooser */
-.branchChooser {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 18px;
-  background: rgba(235, 229, 218, 0.45);
-  border: 2px dashed var(--carbon);
-  border-radius: var(--neo-radius);
-}
-
-.branchTitle {
-  font-family: var(--mono);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--carbon);
 }
 
 /* Scientific form fields */
@@ -966,10 +921,6 @@
 
   .stepCard {
     padding: 16px;
-  }
-
-  .optionGrid {
-    grid-template-columns: 1fr;
   }
 
   .formGrid {

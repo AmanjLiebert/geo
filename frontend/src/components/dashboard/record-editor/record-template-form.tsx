@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -60,6 +60,8 @@ export function RecordTemplateForm({
   onDirtyChange,
 }: RecordTemplateFormProps) {
   const formId = useId();
+  const summaryRef = useRef<HTMLDivElement>(null);
+  const [invalidAttempts, setInvalidAttempts] = useState(0);
   const sortedFields = sortTemplateFields(template.fields);
   const requiredFields = sortedFields.filter((field) => field.required);
   const optionalFields = sortedFields.filter((field) => !field.required);
@@ -146,6 +148,24 @@ export function RecordTemplateForm({
     return serverIssue ? serverIssue.message : null;
   }
 
+  const summaryEntries = [
+    { key: "slug", label: "Record URL", id: `${formId}-slug` },
+    ...sortedFields.map((field) => ({ key: field.stableKey, label: field.label, id: `${formId}-field-${field.stableKey}` })),
+  ].flatMap((field) => {
+    const error = getFieldError(field.key);
+    return error ? [{ ...field, error }] : [];
+  });
+  const hasServerIssues = serverValidationIssues.length > 0;
+  const unlinkedServerIssues = serverValidationIssues.filter(
+    (issue) => !summaryEntries.some((entry) => entry.key === issue.field));
+  const optionalHasErrors = optionalFields.some((field) =>
+    (invalidAttempts > 0 || hasServerIssues) && Boolean(getFieldError(field.stableKey)));
+  const optionalExpanded = showOptionalFields || optionalHasErrors;
+
+  useEffect(() => {
+    if (invalidAttempts > 0 || hasServerIssues) summaryRef.current?.focus();
+  }, [invalidAttempts, hasServerIssues, serverError]);
+
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
 
@@ -171,7 +191,10 @@ export function RecordTemplateForm({
     }
     setTouchedFields(allTouched);
 
-    if (hasClientErrors) return;
+    if (hasClientErrors) {
+      setInvalidAttempts((current) => current + 1);
+      return;
+    }
 
     // Format attributes for API submission, preserving existing deprecated attributes
     const formattedAttributes: Record<string, unknown> = {
@@ -201,6 +224,26 @@ export function RecordTemplateForm({
       className={styles.container}
       noValidate
     >
+      {(invalidAttempts > 0 || hasServerIssues) && summaryEntries.length > 0 && (
+        <div className={styles.bannerError} ref={summaryRef} tabIndex={-1} aria-labelledby={`${formId}-error-heading`}>
+          <h2 id={`${formId}-error-heading`}>Check the highlighted fields</h2>
+          <ul className={styles.errorList}>
+            {summaryEntries.map(({ id, label, error }) => (
+              <li key={id}>
+                <a href={`#${id}`} onClick={(event) => {
+                  const field = document.getElementById(id);
+                  if (!field) return;
+                  const target = field instanceof HTMLFieldSetElement
+                    ? field.querySelector<HTMLInputElement>("input:not([disabled])") ?? field
+                    : field;
+                  event.preventDefault();
+                  target.focus();
+                }}>{label}: {error}</a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {/* Classification summary banner */}
       {showClassificationSummary && (
         <section
@@ -228,7 +271,7 @@ export function RecordTemplateForm({
               disabled={isSaving}
             >
               <Edit3 size={14} aria-hidden="true" />
-              <span>Change classification</span>
+              <span>Change category or type</span>
             </button>
           )}
         </section>
@@ -240,63 +283,24 @@ export function RecordTemplateForm({
         aria-labelledby="scientific-attributes-heading"
       >
         <header className={styles.stepHeader}>
-          <span className={styles.stepNumber}>Scientific attributes</span>
-          <h2 id="scientific-attributes-heading" className={styles.stepTitle}>
-            {template.name}
+          {mode === "create" && <p className={styles.stepNumber}>Part 2 of 2</p>}
+          <h2 id="scientific-attributes-heading" className={styles.stepTitle} tabIndex={-1}>
+            Scientific fields
           </h2>
           <p className={styles.stepDescription}>
-            Complete the scientific facts for this draft record. Required fields
-            are flagged and displayed first. Additional attributes can be
-            updated at any time before review.
+            {mode === "create"
+              ? "Fill in the scientific facts you have. You can save an incomplete draft, then add a title, description, and evidence."
+              : "Add or update the scientific facts for this record."}
           </p>
         </header>
 
         <div className={styles.formSection}>
-          <details
-            className={styles.advancedDisclosure}
-            open={Boolean(slugError)}
-          >
-            <summary>Advanced: edit the public URL identifier</summary>
-            <div className={styles.fieldGroup}>
-              <div className={styles.fieldLabelRow}>
-                <label htmlFor={`${formId}-slug`} className={styles.fieldLabel}>
-                  Identifier slug (optional)
-                </label>
-              </div>
-              <input
-                id={`${formId}-slug`}
-                type="text"
-                className={slugError ? styles.inputError : styles.input}
-                value={slug}
-                onChange={(e) => {
-                  setSlug(e.target.value);
-                  setSlugTouched(true);
-                  setDirty();
-                }}
-                onBlur={() => setSlugTouched(true)}
-                placeholder="e.g. zagros-ammonite-specimen-1"
-                aria-describedby={`${formId}-slug-help`}
-                aria-invalid={Boolean(slugError)}
-                disabled={isSaving}
-              />
-              <span id={`${formId}-slug-help`} className={styles.fieldHelp}>
-                Use a unique URL-friendly identifier with lowercase letters,
-                numbers, and hyphens, or leave it blank.
-              </span>
-              {slugError && (
-                <span className={styles.fieldError} role="alert">
-                  {slugError}
-                </span>
-              )}
-            </div>
-          </details>
-
           {/* Dynamic template fields grid */}
           {sortedFields.length === 0 ? (
             <p className={styles.fieldHelp} style={{ marginBottom: "16px" }}>
-              This general geological record uses the common sections below
-              (record details, sources, locations, related items, and media)
-              rather than category-specific attributes.
+              {mode === "create"
+                ? "This record type has no scientific fields to fill in. Save a draft to add its details and evidence."
+                : "This record type has no additional scientific fields."}
             </p>
           ) : (
             <>
@@ -304,10 +308,11 @@ export function RecordTemplateForm({
                 <button
                   type="button"
                   className={styles.buttonSecondary}
-                  aria-expanded={showOptionalFields}
+                  aria-expanded={optionalExpanded}
+                  disabled={optionalHasErrors}
                   onClick={() => setShowOptionalFields((current) => !current)}
                 >
-                  {showOptionalFields
+                  {optionalExpanded
                     ? "Hide optional scientific facts"
                     : `Add optional scientific facts (${optionalFields.length})`}
                 </button>
@@ -315,11 +320,13 @@ export function RecordTemplateForm({
               <div className={styles.formGrid}>
               {[
                 ...requiredFields,
-                ...(showOptionalFields ? optionalFields : []),
+                ...(optionalExpanded ? optionalFields : []),
               ].map((field) => {
                 const fieldError = getFieldError(field.stableKey);
                 const fieldId = `${formId}-field-${field.stableKey}`;
                 const helpId = `${fieldId}-help`;
+                const errorId = `${fieldId}-error`;
+                const describedBy = [field.helpText && helpId, fieldError && errorId].filter(Boolean).join(" ") || undefined;
                 const value = attributes[field.stableKey];
 
                 return (
@@ -336,12 +343,7 @@ export function RecordTemplateForm({
                         <label htmlFor={fieldId} className={styles.fieldLabel}>
                           {field.label}
                           {field.required && (
-                            <span
-                              className={styles.requiredTag}
-                              aria-label="Required field"
-                            >
-                              Required *
-                            </span>
+                            <span className={styles.requiredTag}>Required for publication</span>
                           )}
                         </label>
                         {field.unit && (
@@ -370,7 +372,7 @@ export function RecordTemplateForm({
                               [field.stableKey]: true,
                             }))
                           }
-                          aria-describedby={field.helpText ? helpId : undefined}
+                          aria-describedby={describedBy}
                           aria-invalid={Boolean(fieldError)}
                           disabled={isSaving}
                         />
@@ -397,7 +399,7 @@ export function RecordTemplateForm({
                               [field.stableKey]: true,
                             }))
                           }
-                          aria-describedby={field.helpText ? helpId : undefined}
+                          aria-describedby={describedBy}
                           aria-invalid={Boolean(fieldError)}
                           disabled={isSaving}
                         />
@@ -429,7 +431,7 @@ export function RecordTemplateForm({
                               [field.stableKey]: true,
                             }))
                           }
-                          aria-describedby={field.helpText ? helpId : undefined}
+                          aria-describedby={describedBy}
                           aria-invalid={Boolean(fieldError)}
                           disabled={isSaving}
                         />
@@ -461,7 +463,7 @@ export function RecordTemplateForm({
                               [field.stableKey]: true,
                             }))
                           }
-                          aria-describedby={field.helpText ? helpId : undefined}
+                          aria-describedby={describedBy}
                           aria-invalid={Boolean(fieldError)}
                           disabled={isSaving}
                         />
@@ -481,6 +483,8 @@ export function RecordTemplateForm({
                               )
                             }
                             className={styles.checkboxInput}
+                            aria-describedby={describedBy}
+                            aria-invalid={Boolean(fieldError)}
                             disabled={isSaving}
                           />
                           <span className={styles.checkboxText}>
@@ -513,7 +517,7 @@ export function RecordTemplateForm({
                               [field.stableKey]: true,
                             }))
                           }
-                          aria-describedby={field.helpText ? helpId : undefined}
+                          aria-describedby={describedBy}
                           aria-invalid={Boolean(fieldError)}
                           disabled={isSaving}
                         />
@@ -539,7 +543,7 @@ export function RecordTemplateForm({
                               [field.stableKey]: true,
                             }))
                           }
-                          aria-describedby={field.helpText ? helpId : undefined}
+                          aria-describedby={describedBy}
                           aria-invalid={Boolean(fieldError)}
                           disabled={isSaving}
                         >
@@ -558,8 +562,11 @@ export function RecordTemplateForm({
                       {/* multi_choice */}
                       {field.dataType === "multi_choice" && (
                         <fieldset
+                          id={fieldId}
+                          tabIndex={-1}
                           className={styles.fieldset}
-                          aria-describedby={field.helpText ? helpId : undefined}
+                          aria-describedby={describedBy}
+                          aria-invalid={Boolean(fieldError)}
                         >
                           <legend className={styles.legend}>
                             {field.label} selections
@@ -611,7 +618,7 @@ export function RecordTemplateForm({
 
                       {/* Field error */}
                       {fieldError && (
-                        <span className={styles.fieldError} role="alert">
+                        <span id={errorId} className={styles.fieldError}>
                           {fieldError}
                         </span>
                       )}
@@ -622,6 +629,48 @@ export function RecordTemplateForm({
               </div>
             </>
           )}
+
+          <details
+            className={styles.advancedDisclosure}
+            open={Boolean(getFieldError("slug"))}
+          >
+            <summary>Advanced: edit the public URL identifier</summary>
+            <div className={styles.fieldGroup}>
+              <div className={styles.fieldLabelRow}>
+                <label htmlFor={`${formId}-slug`} className={styles.fieldLabel}>
+                  Identifier slug (optional)
+                </label>
+              </div>
+              <input
+                id={`${formId}-slug`}
+                name="slug"
+                type="text"
+                autoComplete="off"
+                spellCheck={false}
+                className={getFieldError("slug") ? styles.inputError : styles.input}
+                value={slug}
+                onChange={(e) => {
+                  setSlug(e.target.value);
+                  setSlugTouched(true);
+                  setDirty();
+                }}
+                onBlur={() => setSlugTouched(true)}
+                placeholder="e.g. zagros-ammonite-specimen-1"
+                aria-describedby={`${formId}-slug-help${getFieldError("slug") ? ` ${formId}-slug-error` : ""}`}
+                aria-invalid={Boolean(getFieldError("slug"))}
+                disabled={isSaving}
+              />
+              <span id={`${formId}-slug-help`} className={styles.fieldHelp}>
+                Use a unique URL-friendly identifier with lowercase letters,
+                numbers, and hyphens, or leave it blank.
+              </span>
+              {getFieldError("slug") && (
+                <span id={`${formId}-slug-error`} className={styles.fieldError}>
+                  {getFieldError("slug")}
+                </span>
+              )}
+            </div>
+          </details>
 
           {/* Form Actions */}
           <div className={styles.actionsBar}>
@@ -678,13 +727,10 @@ export function RecordTemplateForm({
                     Could not save draft
                   </span>
                   <p className={styles.bannerText}>{serverError}</p>
-                  {serverValidationIssues.length > 0 && (
+                  {unlinkedServerIssues.length > 0 && (
                     <ul className={styles.errorList}>
-                      {serverValidationIssues.map((issue, idx) => (
+                      {unlinkedServerIssues.map((issue, idx) => (
                         <li key={idx}>
-                          {issue.field ? (
-                            <strong>{issue.field}: </strong>
-                          ) : null}
                           {issue.message}
                         </li>
                       ))}

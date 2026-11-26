@@ -8,8 +8,7 @@ import {
   RotateCcw,
   Search,
   ShieldAlert,
-  SlidersHorizontal,
-  X,
+  FileText,
 } from "lucide-react";
 import {
   FormEvent,
@@ -21,6 +20,8 @@ import {
 } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "@/components/safe-link";
+import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
+import listStyles from "@/components/dashboard/dashboard-list.module.css";
 import {
   calculatePagination,
   formatDate,
@@ -96,9 +97,6 @@ function RecordsContent() {
     category !== null ||
     status !== "all" ||
     query.length > 0;
-  const [toolsOpen, setToolsOpen] = useState(
-    status !== "all" || query.length > 0,
-  );
 
   const [records, setRecords] = useState<DashboardRecordItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -106,7 +104,8 @@ function RecordsContent() {
   const [error, setError] = useState<DashboardApiError | null>(null);
   const [retryKey, setRetryKey] = useState(0);
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const [searchLength, setSearchLength] = useState(state.query.trim().length);
+  const [searchDraft, setSearchDraft] = useState<{ query: string; value: string } | null>(null);
+  const searchLength = (searchDraft?.query === state.query ? searchDraft.value : state.query).trim().length;
 
   const [categories, setCategories] = useState<StructureCategory[]>([]);
   const [categoriesLoading, setCategoriesLoading] = useState(true);
@@ -241,14 +240,13 @@ function RecordsContent() {
 
   function clearSearch() {
     if (searchInputRef.current) searchInputRef.current.value = "";
-    setSearchLength(0);
+    setSearchDraft({ query: state.query, value: "" });
     navigate(applyRecordListFilter(state, { query: "" }));
   }
 
   function clearFilters() {
     if (searchInputRef.current) searchInputRef.current.value = "";
-    setSearchLength(0);
-    setToolsOpen(false);
+    setSearchDraft(null);
     navigate(defaultRecordListState);
   }
 
@@ -270,10 +268,10 @@ function RecordsContent() {
     state.status !== "all" ||
     state.query.length > 0;
   const hasFilters = state.view === "all_records" || hasContentFilters;
-  const selectedCategoryName = state.category
-    ? (categories.find((category) => category.slug === state.category)?.name ??
-      null)
-    : null;
+  const selectedCategory = categories.find((item) => item.slug === state.category);
+  const selectedCategoryName = selectedCategory?.name ?? null;
+  const newRecordHref = buildNewRecordHref(listHref,
+    selectedCategory ? { categoryId: selectedCategory.id } : undefined);
   const statusLabel =
     STATUS_OPTIONS.find((option) => option.value === state.status)?.label ??
     "All";
@@ -283,22 +281,10 @@ function RecordsContent() {
     selectedCategoryName,
     statusLabel,
   );
-  const activeToolCount =
-    (state.query.length > 0 ? 1 : 0) + (state.status !== "all" ? 1 : 0);
 
-  return (
-    <main className={styles.page}>
-      <header className={styles.header}>
-        <div className={styles.heading}>
-          <h1>Records</h1>
-        </div>
-        <Link href={buildNewRecordHref(listHref)} className={styles.addButton}>
-          <Plus size={18} aria-hidden="true" /> Add record
-        </Link>
-      </header>
-
-      <div className={styles.layout}>
-        <section className={styles.categoryStage}>
+  const searching = Boolean(state.query || state.status !== "all");
+  const categoryPanel = (
+    <section className={styles.categoryStage}>
           <RecordCategoryNav
             items={categories}
             selectedSlug={state.category}
@@ -309,32 +295,16 @@ function RecordsContent() {
             onRetry={retryCategories}
           />
         </section>
+  );
 
-        <div className={styles.results}>
-          <section className={styles.findTools} aria-label="Other ways to find records">
-            <button
-              type="button"
-              className={styles.toolsToggle}
-              aria-expanded={toolsOpen}
-              aria-controls="record-search-filters"
-              onClick={() => setToolsOpen((current) => !current)}
-            >
-              {toolsOpen ? <X aria-hidden="true" /> : <SlidersHorizontal aria-hidden="true" />}
-              {toolsOpen ? "Hide search and filters" : "Search or filter"}
-              {activeToolCount > 0 && (
-                <span className={styles.activeToolCount}>
-                  {activeToolCount} active
-                </span>
-              )}
-            </button>
-          </section>
+  return (
+    <div className={styles.page}>
+      <DashboardPageHeader icon={FileText} title="Records" description="Search by title or category, or browse the catalogue below." action={
+        <Link href={newRecordHref} className={listStyles.buttonPrimary}><Plus size={18} aria-hidden="true" /> Add record</Link>
+      } />
 
-          {toolsOpen && (
-            <section
-              id="record-search-filters"
-              className={styles.toolbar}
-              aria-label="Search and filter records"
-            >
+      <div className={styles.layout}>
+        <section className={styles.toolbar} aria-label="Search and filter records">
             <form className={styles.searchForm} onSubmit={submitSearch}>
               <label htmlFor="record-search">Search records</label>
               <div className={styles.searchRow}>
@@ -345,10 +315,8 @@ function RecordsContent() {
                     id="record-search"
                     ref={searchInputRef}
                     defaultValue={state.query}
-                    onChange={(event) =>
-                      setSearchLength(event.target.value.trim().length)
-                    }
-                    placeholder="Title or category"
+                    onChange={(event) => setSearchDraft({ query: state.query, value: event.target.value })}
+                    name="q" type="search" placeholder="Title or category…"
                   />
                 </span>
                 <button type="submit" disabled={searchLength === 1}>
@@ -371,35 +339,15 @@ function RecordsContent() {
               )}
             </form>
 
-            <div className={styles.statusFilter}>
-              <span id="record-status-label" className={styles.filterLabel}>
-                Status
-              </span>
-              <div
-                className={styles.statusChips}
-                role="group"
-                aria-labelledby="record-status-label"
-              >
-                {STATUS_OPTIONS.map((option) => (
-                  <button
-                    key={option.value}
-                    type="button"
-                    className={
-                      state.status === option.value
-                        ? `${styles.statusChip} ${styles.statusChipActive}`
-                        : styles.statusChip
-                    }
-                    aria-pressed={state.status === option.value}
-                    onClick={() => changeStatus(option.value)}
-                  >
-                    {option.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            </section>
-          )}
-
+            <label className={styles.filterLabel}>
+              Status
+              <select name="status" value={state.status} onChange={(event) => changeStatus(event.target.value as RecordListStatus)}>
+                {STATUS_OPTIONS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </label>
+        </section>
+        {!searching && categoryPanel}
+        <div className={styles.results}>
           {showRecords && (
             <div className={styles.resultBar}>
               <p className={styles.resultCount} role="status" aria-live="polite">
@@ -486,7 +434,7 @@ function RecordsContent() {
                 </button>
               ) : (
                 <Link
-                  href={buildNewRecordHref(listHref)}
+                  href={newRecordHref}
                   className={styles.addButton}
                 >
                   <Plus size={18} aria-hidden="true" /> Add record
@@ -584,8 +532,9 @@ function RecordsContent() {
               </nav>
             )}
         </div>
+        {searching && categoryPanel}
       </div>
-    </main>
+    </div>
   );
 }
 
@@ -593,9 +542,9 @@ export default function DashboardRecordsPage() {
   return (
     <Suspense
       fallback={
-        <main className={styles.page}>
+        <div className={styles.page}>
           <RecordsLoading label="Loading records…" />
-        </main>
+        </div>
       }
     >
       <RecordsContent />

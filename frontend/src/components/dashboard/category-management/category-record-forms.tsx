@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/safe-link";
 import { useEffect, useState, type FormEvent } from "react";
 import { listManagedCategories } from "@/lib/category-management-api";
 import {
@@ -14,6 +14,8 @@ import {
 import { DashboardApiError, getTemplateVersion, type FieldDataType } from "@/lib/dashboard-api";
 import { getFieldOptionLabel } from "../record-editor/record-editor-utils";
 import styles from "./category-management.module.css";
+import { ConfirmationDialog } from "../confirmation-dialog";
+import { useUnsavedChanges } from "../use-unsaved-changes";
 
 const answerTypes: Record<FieldDataType, { label: string; example: string }> = {
   text: { label: "Short answer", example: "Site code 007" },
@@ -95,6 +97,8 @@ export function CategoryRecordForms({ categoryId }: { categoryId: string }) {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [savedDraft, setSavedDraft] = useState("");
+  const leaving = useUnsavedChanges(draft !== null && JSON.stringify(draft) !== savedDraft);
 
   useEffect(() => {
     let active = true;
@@ -149,7 +153,9 @@ export function CategoryRecordForms({ categoryId }: { categoryId: string }) {
                   }))
               : [],
         }));
-      setDraft({ current, name: current.name, fields });
+      const nextDraft = { current, name: current.name, fields };
+      setSavedDraft(JSON.stringify(nextDraft));
+      setDraft(nextDraft);
     } catch (cause) {
       setError(changesError(cause));
     } finally {
@@ -251,7 +257,7 @@ export function CategoryRecordForms({ categoryId }: { categoryId: string }) {
 
   const availableCount = items.filter((item) => !item.archived).length;
   return (
-    <main className={styles.workspace}>
+    <div className={styles.workspace}>
       <Link
         className={styles.backLink}
         href={`/dashboard/categories#category-${encodeURIComponent(categoryId)}`}
@@ -311,7 +317,7 @@ export function CategoryRecordForms({ categoryId }: { categoryId: string }) {
                       <button
                         type="button"
                         disabled={busy || Boolean(draft)}
-                        onClick={() => void startEdit(item)}
+                        onClick={() => leaving.requestDiscard(() => void startEdit(item))}
                         aria-label={`Edit ${item.name}`}
                       >
                         Edit
@@ -337,11 +343,13 @@ export function CategoryRecordForms({ categoryId }: { categoryId: string }) {
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => {
+                onClick={() => leaving.requestDiscard(() => {
                   setError("");
                   setMessage("");
-                  setDraft({ name: "", fields: [] });
-                }}
+                  const nextDraft = { name: "", fields: [] };
+                  setSavedDraft(JSON.stringify(nextDraft));
+                  setDraft(nextDraft);
+                })}
               >
                 Add record type
               </button>
@@ -520,10 +528,10 @@ export function CategoryRecordForms({ categoryId }: { categoryId: string }) {
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => {
+                  onClick={() => leaving.requestDiscard(() => {
                     setDraft(null);
                     setError("");
-                  }}
+                  })}
                 >
                   Cancel
                 </button>
@@ -556,6 +564,14 @@ export function CategoryRecordForms({ categoryId }: { categoryId: string }) {
           </section>
         </div>
       )}
-    </main>
+      {leaving.pendingExit && <ConfirmationDialog
+        title="Discard unsaved form changes?"
+        message="Changes to this record type form since the last save will be lost."
+        cancelLabel="Keep editing"
+        confirmLabel="Discard changes"
+        onCancel={leaving.keepEditing}
+        onConfirm={leaving.discardChanges}
+      />}
+    </div>
   );
 }

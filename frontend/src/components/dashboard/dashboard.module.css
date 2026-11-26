@@ -366,6 +366,7 @@
 }
 
 .sidebar[data-expanded="true"] .sidebarInner {
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -426,11 +427,8 @@
   padding: 8px 12px;
   color: var(--carbon);
   text-decoration: none;
-  font-family: var(--mono);
-  font-size: 10px;
+  font-size: .94rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   border-radius: 3px;
   transition: background-color 140ms ease, color 140ms ease;
 }
@@ -566,6 +564,8 @@
   visibility: visible;
 }
 
+.sidebar[data-expanded="true"] .sidebarTooltip { display: none; }
+
 @media (prefers-reduced-motion: reduce) {
   .dashboardBody,
   .sidebar,
@@ -606,95 +606,14 @@
    Dashboard home — genuine empty state
    ============================================================ */
 
-.homeHeading {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin-bottom: 32px;
-}
-
-.homeMark {
-  width: 52px;
-  height: 52px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  color: var(--limestone);
-  background: var(--shale);
-  border: 2px solid var(--carbon);
-  border-radius: var(--neo-radius);
-  box-shadow: var(--neo-shadow);
-}
-
-.homeMark svg {
-  width: 24px;
-  height: 24px;
-}
-
-.homeTitle {
-  font-family: var(--sans);
-  font-size: clamp(28px, 3.5vw, 42px);
-  font-weight: 800;
-  letter-spacing: -0.025em;
-  line-height: 1.05;
-  color: var(--carbon);
-}
-
-.homeSubtitle {
-  margin-top: 4px;
-  font-family: var(--mono);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--ink-soft);
-}
-
-.homeDescription {
-  max-width: 560px;
-  margin-top: 24px;
-  padding: 24px;
-  background: var(--limestone);
-  border: var(--neo-border);
-  border-radius: var(--neo-radius);
-  box-shadow: var(--neo-shadow-shale);
-}
-
-.homeDescription p {
-  font-size: 16px;
-  line-height: 1.7;
-  color: var(--ink-soft);
-}
-
-.homeDescription p + p {
-  margin-top: 14px;
-}
-
-.homeDescriptionAccent {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 18px;
-  padding-top: 18px;
-  border-top: 1px solid var(--line);
-  font-family: var(--mono);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--shale);
-}
-
-.homeDescriptionAccent::before {
-  content: "";
-  width: 8px;
-  height: 8px;
-  flex: none;
-  background: var(--shale);
-  border: 1px solid var(--carbon);
-  border-radius: 50%;
-}
-
+.homeTasks { display: grid; gap: 24px; }
+.taskSection { display: grid; gap: 10px; }
+.taskSection h2 { margin: 0; font-size: 1.15rem; }
+.taskLinks { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 230px),1fr)); gap: 10px; padding: 0; margin: 0; list-style: none; }
+.taskLink { display: grid; grid-template-columns: 20px minmax(0,1fr) 16px; align-items: center; gap: 10px; min-height: 56px; padding: 10px 14px; color: var(--carbon); background: var(--limestone); border: 1px solid var(--ink-soft); border-radius: var(--neo-radius); overflow-wrap: anywhere; }
+.taskLink svg { width: 18px; height: 18px; color: var(--shale); }
+.taskLink:hover { background: var(--ochre); border-color: var(--carbon); }
+.taskLink:focus-visible { outline: 3px solid var(--iron); outline-offset: 2px; }
 /* ============================================================
    Access-denied and signed-out states
    ============================================================ */
@@ -1010,11 +929,8 @@
   padding: 8px 18px;
   color: var(--limestone);
   text-decoration: none;
-  font-family: var(--mono);
-  font-size: 11px;
+  font-size: 1rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   transition: background-color 140ms ease;
 }
 

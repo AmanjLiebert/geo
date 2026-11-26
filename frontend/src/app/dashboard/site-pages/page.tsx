@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "@/components/safe-link";
-import { Globe, RotateCcw, AlertTriangle, Lock, ShieldAlert, Clock } from "lucide-react";
+import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
+import { Globe, Pencil, RotateCcw, AlertTriangle, Lock, ShieldAlert, Clock } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import {
   listDashboardPages,
@@ -143,22 +144,7 @@ export default function DashboardSitePagesPage() {
 
   return (
     <div className={styles.container}>
-      <header className={styles.header}>
-        <div className={styles.titleRow}>
-          <div className={styles.titleMark} aria-hidden="true">
-            <Globe />
-          </div>
-          <h1 className={styles.title}>Site pages</h1>
-        </div>
-        <p className={styles.subtitle}>
-          Browse and filter institutional pages including about, mission, contact, privacy, and terms.
-        </p>
-        <div className={styles.actionRow}>
-          <Link href="/dashboard/site-pages/about" className={`${styles.button} ${styles.buttonPrimary}`}>
-            Edit About page
-          </Link>
-        </div>
-      </header>
+      <DashboardPageHeader icon={Globe} title="Site pages" description="Find managed pages and open the About editor." action={<Link href="/dashboard/site-pages/about" className={styles.buttonPrimary}><Pencil size={18} aria-hidden="true" /> Edit About page</Link>} />
 
       {/* Filter and count bar */}
       <section className={styles.filterBar} aria-label="Site pages filtering and summary">
@@ -279,7 +265,7 @@ export default function DashboardSitePagesPage() {
           </h2>
           <p className={styles.emptyStateText}>
             {statusFilter === "all"
-              ? "No site pages yet. Managed pages will appear here once they are added."
+              ? "Choose Edit About page to create or update the About content."
               : `No pages currently match the "${formatEditorialStatus(statusFilter)}" filter.`}
           </p>
           {statusFilter !== "all" && (

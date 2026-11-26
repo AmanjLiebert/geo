@@ -7,6 +7,7 @@ import {
   ListPlus,
   type LucideIcon,
 } from "lucide-react";
+import { useState, type KeyboardEvent } from "react";
 import styles from "./record-editor.module.css";
 
 export type RecordWorkspaceSectionId =
@@ -72,6 +73,26 @@ export function RecordWorkspaceNav({
   onSelect: (section: RecordWorkspaceSectionId) => void;
   summaries?: Partial<Record<RecordWorkspaceSectionId, string>>;
 }) {
+  const [keyboardTab, setKeyboardTab] = useState<RecordWorkspaceSectionId | null>(null);
+  const tabStop = keyboardTab && sections.some((section) => section.id === keyboardTab) ? keyboardTab : activeSection;
+
+  function moveTabFocus(event: KeyboardEvent<HTMLDivElement>) {
+    const tabs = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+    const current = tabs.findIndex((tab) => tab === event.target);
+    if (current < 0) return;
+    let next: number;
+    switch (event.key) {
+      case "ArrowDown": next = (current + 1) % tabs.length; break;
+      case "ArrowUp": next = (current + tabs.length - 1) % tabs.length; break;
+      case "Home": next = 0; break;
+      case "End": next = tabs.length - 1; break;
+      default: return;
+    }
+    event.preventDefault();
+    setKeyboardTab(sections[next].id);
+    tabs[next].focus();
+  }
+
   return (
     <nav className={styles.workspaceNav} aria-label="Record sections">
       <p className={styles.workspaceNavLabel}>Record workspace</p>
@@ -79,6 +100,10 @@ export function RecordWorkspaceNav({
         className={styles.workspaceNavList}
         role="tablist"
         aria-orientation="vertical"
+        onKeyDown={moveTabFocus}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setKeyboardTab(null);
+        }}
       >
         {sections.map((section, index) => {
           const Icon = icons[section.id];
@@ -89,6 +114,7 @@ export function RecordWorkspaceNav({
               id={`record-tab-${section.id}`}
               type="button"
               role="tab"
+              tabIndex={tabStop === section.id ? 0 : -1}
               aria-selected={selected}
               aria-controls={`record-panel-${section.id}`}
               className={

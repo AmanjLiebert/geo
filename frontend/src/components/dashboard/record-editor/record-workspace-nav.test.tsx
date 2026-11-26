@@ -28,7 +28,8 @@ describe("RecordWorkspaceNav", () => {
     expect(html).toContain('aria-controls="record-panel-evidence"');
     expect(html).toContain('aria-controls="record-panel-optional"');
     expect(html).toContain('aria-controls="record-panel-review"');
-    expect(html).not.toContain('tabindex="-1"');
+    expect(html.match(/tabindex="0"/g)).toHaveLength(1);
+    expect(html.match(/tabindex="-1"/g)).toHaveLength(3);
   });
 
   it("keeps every saved-data stage available for published records", () => {

@@ -145,22 +145,12 @@ export class PublicScientificContentService {
     return this.presentCategory(row, locale);
   }
 
-  async listRecords(locale = 'en', limit = 20, offset = 0, categorySlug?: string) {
+  async listRecords(locale = 'en', limit = 20, offset = 0, categorySlug?: string, query?: string) {
     const safeLimit = Math.min(Math.max(limit, 1), 100);
     const safeOffset = Math.max(offset, 0);
-    const params = [locale, categorySlug ?? null, safeLimit, safeOffset];
-    const rows = await this.dataSource.query<PublicRecordRow[]>(
-      `${this.recordCategoryCte()}
-       SELECT r.id AS record_id, r.stable_id AS public_id, r.slug,
-              t.title, t.summary, t.description,
-              c.slug AS category_slug, ct.name AS category_name,
-              CASE WHEN $1 = 'en' THEN COALESCE(tv.schema->>'recordTypeName', rtt.name)
-                   ELSE rtt.name END AS record_type_name,
-              r.published_at, r.updated_at,
-              (m.id IS NOT NULL) AS image_ready,
-              rm.caption AS image_caption, rm.description AS image_description,
-              rm.alt_text AS image_alt_text, m.licence AS image_licence,
-              m.credit AS image_credit
+    const queryText = query?.trim() || null;
+    const recordTypeName = "CASE WHEN $1 = 'en' THEN COALESCE(tv.schema->>'recordTypeName', rtt.name) ELSE rtt.name END";
+    const eligibility = (parameter: string, mediaJoins = '') => `
        FROM scientific_records r
        JOIN categories c ON c.id = r.category_id
        LEFT JOIN categories p ON p.id = c.parent_id
@@ -170,31 +160,41 @@ export class PublicScientificContentService {
        JOIN record_types rt ON rt.id = r.record_type_id AND rt.status = 'active'
        JOIN record_type_translations rtt ON rtt.record_type_id = rt.id AND rtt.locale = $1
        LEFT JOIN template_versions tv ON tv.id = r.template_version_id
-       LEFT JOIN record_media rm ON rm.record_id = r.id AND rm.is_primary = true
-       LEFT JOIN media_assets m ON m.id = rm.media_asset_id
-         AND m.media_kind = 'image' AND m.processing_status = 'approved'
-         AND btrim(m.rights_statement) <> ''
+       ${mediaJoins}
        WHERE r.status = 'published'
          AND c.status = 'active' AND c.publication_status = 'published'
          AND (p.id IS NULL OR (p.status = 'active' AND p.publication_status = 'published'))
          AND ($2::text IS NULL OR r.category_id IN (SELECT id FROM selected_categories))
+         AND (${parameter}::text IS NULL OR strpos(
+           lower(concat_ws(' ', t.title, t.summary, t.description, ct.name, ${recordTypeName})),
+           lower(${parameter})
+         ) > 0)`;
+    const mediaJoins = `
+       LEFT JOIN record_media rm ON rm.record_id = r.id AND rm.is_primary = true
+       LEFT JOIN media_assets m ON m.id = rm.media_asset_id
+         AND m.media_kind = 'image' AND m.processing_status = 'approved'
+         AND btrim(m.rights_statement) <> ''`;
+    const rows = await this.dataSource.query<PublicRecordRow[]>(
+      `${this.recordCategoryCte()}
+       SELECT r.id AS record_id, r.stable_id AS public_id, r.slug,
+              t.title, t.summary, t.description,
+              c.slug AS category_slug, ct.name AS category_name,
+              ${recordTypeName} AS record_type_name,
+              r.published_at, r.updated_at,
+              (m.id IS NOT NULL) AS image_ready,
+              rm.caption AS image_caption, rm.description AS image_description,
+              rm.alt_text AS image_alt_text, m.licence AS image_licence,
+              m.credit AS image_credit
+       ${eligibility('$5', mediaJoins)}
        ORDER BY r.published_at DESC NULLS LAST, r.updated_at DESC, r.stable_id
        LIMIT $3 OFFSET $4`,
-      params,
+      [locale, categorySlug ?? null, safeLimit, safeOffset, queryText],
     );
     const counts = await this.dataSource.query<CountRow[]>(
       `${this.recordCategoryCte()}
        SELECT COUNT(*)::text AS total
-       FROM scientific_records r
-       JOIN categories c ON c.id = r.category_id
-       LEFT JOIN categories p ON p.id = c.parent_id
-       JOIN record_translations t
-         ON t.record_id = r.id AND t.locale = $1 AND t.status = 'published'
-       WHERE r.status = 'published'
-         AND c.status = 'active' AND c.publication_status = 'published'
-         AND (p.id IS NULL OR (p.status = 'active' AND p.publication_status = 'published'))
-         AND ($2::text IS NULL OR r.category_id IN (SELECT id FROM selected_categories))`,
-      [locale, categorySlug ?? null],
+       ${eligibility('$3')}`,
+      [locale, categorySlug ?? null, queryText],
     );
     return {
       items: rows.map((row) => this.presentRecord(row, locale)),

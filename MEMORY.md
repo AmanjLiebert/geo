@@ -6,12 +6,16 @@ This file is the small, durable index for delegated work. It is not a combined p
 
 | Field | Value |
 | --- | --- |
-| Task | Allow one authorized content publisher |
-| Task folder | `docs/agent-work/single-actor-content-publication/` |
+| Task | Improve dashboard usability |
+| Task folder | `docs/agent-work/dashboard-workflow-redesign/` |
 | Status | `IMPLEMENTED_AWAITING_REVIEW` |
 | Implementer | Codex |
 | Reviewer | Independent review pending |
-| Plan gate | Verify one-actor publication and readiness checks against the full PostgreSQL schema. |
+| Plan gate | Independently verify the teacher and admin workflows, keyboard navigation, and the About publication guard against the existing API. |
+
+The public and dashboard usability audit fixes remain `IMPLEMENTED_AWAITING_REVIEW` in `docs/agent-work/ui-usability-audit-fixes/`. Their gate covers public-search eligibility, category publication and draft recovery, and the corrected UI flows.
+
+The one-actor content publication task remains `IMPLEMENTED_AWAITING_REVIEW` in `docs/agent-work/single-actor-content-publication/`. Its PostgreSQL and readiness verification gate remains open.
 
 The About publication integrity fix remains `IMPLEMENTED_AWAITING_REVIEW` in `docs/agent-work/about-publication-integrity/`.
 

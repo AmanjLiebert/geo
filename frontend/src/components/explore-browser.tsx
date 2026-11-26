@@ -390,7 +390,7 @@ export function ExploreBrowser({
   const activeFilterCount = exploreFilterKeys.filter((key) => query[key]).length;
   const rootCollections = collections.filter((item) => !item.category.parentSlug);
 
-  return <main className={`catalog-explorer-page${selectedBundle ? " catalog-explorer-page--reader" : category ? " catalog-explorer-page--collection" : ""}`}>
+  return <main id="main-content" tabIndex={-1} className={`catalog-explorer-page${selectedBundle ? " catalog-explorer-page--reader" : category ? " catalog-explorer-page--collection" : ""}`}>
     {!category && <header className="catalog-explorer-header">
       <div className="shell">
         <div><span><GeoArchiveIcon aria-hidden="true" /></span><div><p>Geological catalogue</p><h1>Explore</h1></div></div>

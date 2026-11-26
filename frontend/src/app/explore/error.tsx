@@ -15,7 +15,7 @@ export default function ExploreError({
   }, [error]);
 
   return (
-    <main className="catalog-explorer-page">
+    <main id="main-content" tabIndex={-1} className="catalog-explorer-page">
       <div className="shell catalog-explorer-surface">
         <div className="catalog-empty-results" role="alert">
           <GeoArchiveIcon aria-hidden="true" />

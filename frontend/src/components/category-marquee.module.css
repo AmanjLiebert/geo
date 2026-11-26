@@ -4,25 +4,17 @@
   padding: 22px 0 28px;
   background: var(--fossil);
   border-bottom: 2px solid var(--carbon);
-  cursor: grab;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+  scroll-snap-type: inline mandatory;
+  scroll-padding-inline: 10px;
   touch-action: pan-x pan-y pinch-zoom;
   overscroll-behavior-inline: contain;
   -webkit-overflow-scrolling: touch;
 }
 
-.viewport::-webkit-scrollbar { width: 0; height: 0; display: none; }
-.viewport.dragging { cursor: grabbing; scroll-behavior: auto; }
 .viewport:focus-visible { outline-offset: -5px; }
 
-.track {
-  width: max-content;
-  display: flex;
-  will-change: scroll-position;
-}
 
-.group { display: flex; gap: 20px; padding: 2px 10px; }
+.group { width: max-content; display: flex; gap: 20px; padding: 2px 10px; }
 
 .tile {
   width: clamp(250px, 23vw, 340px);
@@ -35,7 +27,7 @@
   border: var(--card-border);
   border-radius: var(--card-radius);
   box-shadow: var(--card-shadow);
-  cursor: inherit;
+  scroll-snap-align: start;
   user-select: none;
   -webkit-user-drag: none;
   -webkit-tap-highlight-color: transparent;
@@ -53,7 +45,6 @@
 .copy { min-width: 0; display: flex; flex-direction: column; padding: 13px 15px 12px; }
 .meta { min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 11px; }
 .countBadge { flex: none; }
-.meta > span:last-child { overflow: hidden; color: var(--shale); font-family: var(--mono); font-size: 9px; letter-spacing: .04em; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
 .copy h3 { font-family: var(--sans); font-size: 23px; font-weight: 800; letter-spacing: -.02em; line-height: 1.05; overflow-wrap: anywhere; }
 .copy > p { display: -webkit-box; margin-top: 7px; overflow: hidden; color: var(--ink-soft); font-size: 12px; line-height: 1.4; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .cardFooter { min-height: 43px; flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 15px; border-top: 2px solid var(--carbon); font-family: var(--mono); font-size: 9px; font-weight: 600; letter-spacing: .035em; text-transform: uppercase; }
@@ -61,7 +52,7 @@
 .tile:hover .cardFooter svg,.tile:focus-visible .cardFooter svg { box-shadow: none; transform: translate(2px,2px); }
 
 @media (max-width: 680px) {
-  .viewport { padding-block: 18px 22px; }
+  .viewport { padding-block: 18px 22px; scroll-padding-inline: 7px; }
   .group { gap: 14px; padding-inline: 7px; }
   .tile { width: 265px; grid-template-rows: 166px minmax(174px, 1fr) auto; }
   .copy h3 { font-size: 20px; }
@@ -82,3 +73,8 @@
 @media (prefers-reduced-motion: reduce) {
   .tile,.visual img,.cardFooter svg { transition: none; }
 }
+
+.controls { display: flex; justify-content: flex-end; gap: 8px; padding: 8px 12px 0; background: var(--fossil); }
+.controls button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding-inline: 10px; }
+.controls button[aria-disabled="true"] { opacity: .55; cursor: default; }
+.controls svg { width: 16px; height: 16px; }

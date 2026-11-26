@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type MouseEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
@@ -48,6 +48,7 @@ import {
 } from "./record-workspace-nav";
 import {
   canChangeClassification,
+  getRecordCategoryPath,
   isRecordCategoryArchived,
   isRecordEditorReadOnly,
 } from "./record-editor-utils";
@@ -76,7 +77,7 @@ export function RecordEditor({ mode, recordId, returnTo, initialCategoryId, init
       ? recordId
         ? buildRecordEditHref(recordId, returnTo)
         : recordsHref
-      : buildNewRecordHref(returnTo, initialCategoryId && initialRecordTypeId
+      : buildNewRecordHref(returnTo, initialCategoryId
         ? { categoryId: initialCategoryId, recordTypeId: initialRecordTypeId } : undefined);
 
   const [step, setStep] = useState<"structure" | "fields">(
@@ -106,6 +107,11 @@ export function RecordEditor({ mode, recordId, returnTo, initialCategoryId, init
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<DashboardApiError | null>(null);
+  const [isOpeningTemplate, setIsOpeningTemplate] = useState(false);
+  const [templateOpenError, setTemplateOpenError] = useState<{
+    categoryId: string; recordTypeId: string; message: string;
+  } | null>(null);
+  const [focusOnStepChange, setFocusOnStepChange] = useState(false);
 
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -249,34 +255,36 @@ export function RecordEditor({ mode, recordId, returnTo, initialCategoryId, init
     };
   }, [mode, recordId, reloadKey, initialCategoryId, initialRecordTypeId]);
 
-  // Handle classification confirmation from Step 1 & 2
-  async function handleConfirmStructure(sel: StructureSelection) {
-    if (!sel.categoryId || !sel.recordTypeId) return;
+  useEffect(() => {
+    if (!focusOnStepChange) return;
+    const headingId = step === "structure" ? "record-setup-heading" : "scientific-attributes-heading";
+    document.getElementById(headingId)?.focus();
+  }, [step, focusOnStepChange]);
 
-    setLoading(true);
+  async function handleConfirmStructure(sel: StructureSelection, availableTypes: CategoryRecordType[]) {
+    if (!sel.categoryId || !sel.recordTypeId || isOpeningTemplate) return;
+
+    setIsOpeningTemplate(true);
+    setTemplateOpenError(null);
     setSaveError(null);
     setSaveValidationIssues([]);
 
     try {
       const tmpl = await getActiveTemplate(sel.categoryId, sel.recordTypeId);
-      const rtRes = await listCategoryRecordTypes(sel.categoryId);
-      setRecordTypes(rtRes.items);
+      setRecordTypes(availableTypes);
       setActiveTemplate(tmpl);
       setSelection(sel);
+      setFocusOnStepChange(true);
       setStep("fields");
       setActiveWorkspaceSection("record");
-      setLoading(false);
     } catch (err) {
-      setError(
-        err instanceof DashboardApiError
-          ? err
-          : new DashboardApiError(
-              "Failed to load active template.",
-              0,
-              "server",
-            ),
-      );
-      setLoading(false);
+      setTemplateOpenError({
+        categoryId: sel.categoryId,
+        recordTypeId: sel.recordTypeId,
+        message: err instanceof DashboardApiError ? err.message : "Could not open the scientific fields.",
+      });
+    } finally {
+      setIsOpeningTemplate(false);
     }
   }
 
@@ -287,6 +295,7 @@ export function RecordEditor({ mode, recordId, returnTo, initialCategoryId, init
       );
       if (!confirmed) return;
     }
+    setFocusOnStepChange(true);
     setStep("structure");
     setIsDirty(false);
   }
@@ -299,6 +308,13 @@ export function RecordEditor({ mode, recordId, returnTo, initialCategoryId, init
       if (!confirmed) return;
     }
     router.push(recordsHref);
+  }
+
+  function confirmLeavingRecord(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    if ((isDirty || englishDetailsDirty) && !window.confirm("Leave without saving your changes to this record?")) {
+      event.preventDefault();
+    }
   }
 
   async function handleFormSubmit(data: {
@@ -382,18 +398,11 @@ export function RecordEditor({ mode, recordId, returnTo, initialCategoryId, init
 
   // Find readable names for active selection
   const selectedCat = categories.find((c) => c.id === selection.categoryId);
-  const selectedParentCat = categories.find(
-    (c) => c.id === selection.parentCategoryId,
-  );
+  const selectedPath = getRecordCategoryPath(categories, selection.categoryId);
   const selectedRt = recordTypes.find((rt) => rt.id === selection.recordTypeId);
 
-  const categoryName = selection.isDirectAttachment
-    ? (selectedCat?.name ?? "Selected Category")
-    : (selectedParentCat?.name ?? "Selected Category");
-
-  const subcategoryName = selection.isDirectAttachment
-    ? null
-    : (selectedCat?.name ?? null);
+  const categoryName = selectedPath[0]?.name ?? selectedCat?.name ?? "Selected category";
+  const subcategoryName = selectedPath.slice(1).map(({ name }) => name).join(" / ") || null;
 
   const recordTypeName =
     activeTemplate?.recordTypeName ?? selectedRt?.name ?? activeTemplate?.name ?? "Selected Record Type";
@@ -417,7 +426,7 @@ export function RecordEditor({ mode, recordId, returnTo, initialCategoryId, init
     recordDetail?.translations
       .find((item) => item.locale === "en")
       ?.title.trim() ||
-    (mode === "create" ? "Add scientific record" : "Untitled record");
+    (mode === "create" ? "Add record" : "Untitled record");
 
   const workspaceSections = getRecordWorkspaceSections(recordDetail?.status);
 
@@ -481,7 +490,7 @@ export function RecordEditor({ mode, recordId, returnTo, initialCategoryId, init
     <div className={styles.container}>
       {/* Page Header */}
       <header className={styles.header}>
-        <Link href={recordsHref} className={styles.backLink}>
+        <Link href={recordsHref} className={styles.backLink} onClick={confirmLeavingRecord}>
           <ArrowLeft size={16} aria-hidden="true" /> Records
         </Link>
         <div className={styles.titleRow}>
@@ -513,12 +522,9 @@ export function RecordEditor({ mode, recordId, returnTo, initialCategoryId, init
         </p>
         {mode === "edit" && !loading && !error && recordDetail && selectedCat && selectedRt && (
           <div>
-            {recentlyCreated && <p role="status">Record saved as a draft.</p>}
             <Link className={styles.button}
               href={buildNewRecordHref(returnTo, { categoryId: selectedCat.id, recordTypeId: selectedRt.id })}
-              onClick={(event) => {
-                if ((isDirty || englishDetailsDirty) && !window.confirm("Leave without saving your changes to this record?")) event.preventDefault();
-              }}
+              onClick={confirmLeavingRecord}
             >Add another record</Link>
           </div>
         )}
@@ -659,7 +665,14 @@ export function RecordEditor({ mode, recordId, returnTo, initialCategoryId, init
       {!loading && !error && !isReadOnly && step === "structure" && (
         <>
           {unavailableSelection && <p role="status">The previous record type is unavailable for new entries. Choose a category and record type.</p>}
-          <RecordStructureSelector categories={categories} initialSelection={selection} onConfirm={handleConfirmStructure} />
+          <RecordStructureSelector
+            categories={categories}
+            initialSelection={selection}
+            initialCategoryId={initialCategoryId}
+            isOpening={isOpeningTemplate}
+            openingError={templateOpenError}
+            onConfirm={handleConfirmStructure}
+          />
         </>
       )}
 
@@ -745,6 +758,12 @@ export function RecordEditor({ mode, recordId, returnTo, initialCategoryId, init
                   className={styles.workspacePanel}
                 >
                   <div className={styles.stageStack}>
+                    {recentlyCreated && recordDetail.status === "draft" && !recordDetail.translations.some((item) => item.locale === "en" && item.title.trim()) && (
+                      <div className={styles.draftNextStep}>
+                        <p role="status"><strong>Draft saved.</strong> Next, add a title and description so you can identify this record later.</p>
+                        <a className={styles.buttonPrimary} href="#record-details-title">Add record details</a>
+                      </div>
+                    )}
                     <RecordEnglishDetails
                       record={recordDetail}
                       onSaved={setRecordDetail}

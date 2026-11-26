@@ -30,12 +30,12 @@ function NewCategoryContent() {
     };
   }, []);
 
-  if (loading) return <main><p role="status">Loading categories…</p></main>;
-  if (error) return <main><p role="alert">{error}</p></main>;
+  if (loading) return <div><p role="status">Loading categories…</p></div>;
+  if (error) return <div><p role="alert">{error}</p></div>;
   const roots = items.filter((item) => item.parentId === null && item.status === "active");
   const parent = roots.find((item) => item.id === parentId);
   if (parentId && !parent) {
-    return <main><p role="alert">This parent category is unavailable.</p><Link href="/dashboard/categories">Back to categories</Link></main>;
+    return <div><p role="alert">This parent category is unavailable.</p><Link href="/dashboard/categories">Back to categories</Link></div>;
   }
   return (
     <CategoryEditor
@@ -49,7 +49,7 @@ function NewCategoryContent() {
 
 export default function NewCategoryPage() {
   return (
-    <Suspense fallback={<main><p role="status">Loading categories…</p></main>}>
+    <Suspense fallback={<div><p role="status">Loading categories…</p></div>}>
       <NewCategoryContent />
     </Suspense>
   );

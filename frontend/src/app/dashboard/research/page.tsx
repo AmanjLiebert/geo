@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "@/components/safe-link";
+import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
 import { BookOpen, RotateCcw, AlertTriangle, Lock, ShieldAlert, Clock } from "lucide-react";
 import {
   listDashboardResearch,
@@ -105,18 +106,7 @@ export default function DashboardResearchPage() {
 
   return (
     <div className={styles.container}>
-      <header className={styles.header}>
-        <div className={styles.titleRow}>
-          <div className={styles.titleMark} aria-hidden="true">
-            <BookOpen />
-          </div>
-          <h1 className={styles.title}>Research publications</h1>
-        </div>
-        <p className={styles.subtitle}>
-          Browse and manage referenced academic papers, reports, and geological literature.
-          Publications provide scientific provenance for records in the archive.
-        </p>
-      </header>
+      <DashboardPageHeader icon={BookOpen} title="Research publications" description="Find papers, reports, and other publications by status." />
 
       {/* Filter and count bar */}
       <section className={styles.filterBar} aria-label="Research filtering and summary">
@@ -237,7 +227,7 @@ export default function DashboardResearchPage() {
           </h2>
           <p className={styles.emptyStateText}>
             {statusFilter === "all"
-              ? "No research publications yet. Publications will appear here once they are added."
+              ? "This list shows existing publications. Open Records to work with evidence on individual records."
               : `No research publications currently match the "${formatResearchStatus(statusFilter)}" filter.`}
           </p>
           {statusFilter !== "all" && (

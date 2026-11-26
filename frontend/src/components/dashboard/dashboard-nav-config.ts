@@ -60,10 +60,20 @@ const SCIENTIFIC_SECTION: NavSection = {
   ],
 };
 
+const ABOUT_HREF = "/dashboard/site-pages/about";
+const SITE_PAGES_HREF = "/dashboard/site-pages";
+const ABOUT_ITEM: NavItem = {
+  id: "about-page",
+  label: "About page",
+  href: ABOUT_HREF,
+  description: "Edit and publish the public About page.",
+};
+
 const OPERATIONAL_SECTION: NavSection = {
   id: "operational",
   label: "Operations",
   items: [
+    ABOUT_ITEM,
     {
       id: "news",
       label: "News",
@@ -73,7 +83,7 @@ const OPERATIONAL_SECTION: NavSection = {
     {
       id: "site-pages",
       label: "Site pages",
-      href: "/dashboard/site-pages",
+      href: SITE_PAGES_HREF,
       description: "Managed pages: about, contact, privacy, and terms.",
     },
     {
@@ -104,7 +114,8 @@ export function getDashboardNavigation(role: ApplicationRole): DashboardNav {
     case "teacher":
       return { sections: [SCIENTIFIC_SECTION, {
         ...OPERATIONAL_SECTION,
-        items: [{ id: "about-page", label: "About page", href: "/dashboard/site-pages/about", description: "Edit and publish the public About page." }],
+        label: "Website",
+        items: [ABOUT_ITEM],
       }] };
     case "admin":
       return { sections: [SCIENTIFIC_SECTION, OPERATIONAL_SECTION] };
@@ -122,5 +133,6 @@ export function isDashboardNavItemCurrent(
   pathname: string,
   href: string,
 ): boolean {
+  if (href === SITE_PAGES_HREF && (pathname === ABOUT_HREF || pathname.startsWith(`${ABOUT_HREF}/`))) return false;
   return pathname === href || pathname.startsWith(`${href}/`);
 }

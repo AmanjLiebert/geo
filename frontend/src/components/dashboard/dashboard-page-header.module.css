@@ -1,0 +1,8 @@
+.header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; margin-block-end: 8px; }
+.identity { display: flex; align-items: flex-start; gap: 14px; min-width: 0; }
+.identity > div { min-width: 0; }
+.icon { flex: none; display: grid; place-items: center; inline-size: 44px; block-size: 44px; color: var(--limestone); background: var(--shale); border-radius: var(--neo-radius); }
+.icon svg { inline-size: 22px; block-size: 22px; }
+.header h1 { margin: 0; font-size: clamp(1.7rem, 4vw, 2.5rem); line-height: 1.12; letter-spacing: -.025em; overflow-wrap: anywhere; }
+.header p { max-inline-size: 68ch; margin-block-start: 6px; color: var(--ink-soft); font-size: 1rem; line-height: 1.5; }
+.action { display: flex; flex-wrap: wrap; gap: 8px; }

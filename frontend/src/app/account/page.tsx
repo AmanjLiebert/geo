@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function AccountPage() {
   return (
-    <main className={styles.page} data-account-page>
+    <main id="main-content" tabIndex={-1} className={styles.page} data-account-page>
       <Link className={styles.backLink} href="/"><ArrowLeft aria-hidden="true" /> Back to Geo-Kurdistan</Link>
       <div className={styles.loginCard}>
         <aside className={styles.artwork} aria-label="A friendly geological explorer among limestone mountains">

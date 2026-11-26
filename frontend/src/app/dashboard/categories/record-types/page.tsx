@@ -9,9 +9,9 @@ function RecordTypesContent() {
   const categoryId = useSearchParams().get("categoryId");
   if (!categoryId)
     return (
-      <main>
+      <div>
         <Link href="/dashboard/categories">Choose a category</Link>
-      </main>
+      </div>
     );
   return <CategoryRecordForms key={categoryId} categoryId={categoryId} />;
 }
@@ -20,9 +20,9 @@ export default function RecordTypesPage() {
   return (
     <Suspense
       fallback={
-        <main>
+        <div>
           <p role="status">Loading record types…</p>
-        </main>
+        </div>
       }
     >
       <RecordTypesContent />

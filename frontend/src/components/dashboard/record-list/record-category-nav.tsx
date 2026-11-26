@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { ChevronRight, Files, RotateCcw } from "lucide-react";
 import type { StructureCategory } from "@/lib/dashboard-api";
+import { getDashboardCategoryImageId } from "@/lib/category-management-api";
 import { RecordCategoryVisual } from "./record-category-visual";
 import styles from "./record-category-nav.module.css";
 
@@ -27,7 +28,7 @@ export function buildRecordCategoryTree(
       slug: item.slug,
       stableKey: item.stableKey,
       name: item.name,
-      imageMediaAssetId: item.imageMediaAssetId ?? null,
+      imageMediaAssetId: getDashboardCategoryImageId(item),
       children: [],
     });
   }

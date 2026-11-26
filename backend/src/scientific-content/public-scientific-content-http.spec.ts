@@ -105,9 +105,21 @@ describe('public scientific HTTP boundary', () => {
     '/api/v1/public/scientific/records?offset=-1',
     '/api/v1/public/scientific/records?locale=ckb',
     '/api/v1/public/scientific/records?category=../private',
+    '/api/v1/public/scientific/records?q=one&q=two',
+    `/api/v1/public/scientific/records?q=${'a'.repeat(121)}`,
   ])('rejects malformed public list input: %s', async (url) => {
     const response = await app.inject({ method: 'GET', url });
     expect(response.statusCode).toBe(400);
+  });
+
+  it('passes a trimmed keyword to the published record list for anonymous search', async () => {
+    const response = await app.inject({
+      method: 'GET',
+      url: '/api/v1/public/scientific/records?limit=5&q=%20Calcite%20',
+    });
+    expect(response.statusCode).toBe(200);
+    expect(content.listRecords).toHaveBeenCalledWith('en', 5, 0, undefined, 'Calcite');
+    expect(sessions.authenticate).not.toHaveBeenCalled();
   });
 
   it('rejects malformed category paths and record public IDs', async () => {

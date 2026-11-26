@@ -41,7 +41,7 @@ function DashboardLoading() {
 
 function DashboardSignedOut() {
   return (
-    <div className={styles.statusPage}>
+    <main className={styles.statusPage} id="main-content" tabIndex={-1}>
       <div className={styles.statusCard}>
         <div className={`${styles.statusMark} ${styles.statusMarkShale}`} aria-hidden="true">
           <Lock />
@@ -62,7 +62,7 @@ function DashboardSignedOut() {
           </Link>
         </div>
       </div>
-    </div>
+    </main>
   );
 }
 
@@ -72,7 +72,7 @@ function DashboardSignedOut() {
 
 function DashboardVisitorAccess() {
   return (
-    <div className={styles.statusPage}>
+    <main className={styles.statusPage} id="main-content" tabIndex={-1}>
       <div className={styles.statusCard}>
         <div className={`${styles.statusMark} ${styles.statusMarkIron}`} aria-hidden="true">
           <Lock />
@@ -97,7 +97,7 @@ function DashboardVisitorAccess() {
           </Link>
         </div>
       </div>
-    </div>
+    </main>
   );
 }
 
@@ -122,6 +122,7 @@ export function DashboardLayout({ role, children }: { role: "teacher" | "admin";
 
   return (
     <div className={styles.dashboardRoot}>
+      <a className="skip-link" href="#main-content">Skip to main content</a>
       <DashboardHeader
         menuOpen={mobileNavOpen}
         onMenuOpen={() => setMobileNavOpen((prev) => !prev)}
@@ -141,7 +142,7 @@ export function DashboardLayout({ role, children }: { role: "teacher" | "admin";
           onTogglePin={toggleSidebarPin}
         />
 
-        <main className={styles.main} id="main-content">
+        <main className={styles.main} id="main-content" tabIndex={-1}>
           <div
             className={
               isRecordsWorkspace

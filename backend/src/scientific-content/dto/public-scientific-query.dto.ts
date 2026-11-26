@@ -31,6 +31,12 @@ export class PublicRecordListQueryDto extends PublicCategoryListQueryDto {
   @Transform(({ value }) => normalizeString(value as unknown))
   @IsString()
   @MaxLength(120)
+  q?: string;
+
+  @IsOptional()
+  @Transform(({ value }) => normalizeString(value as unknown))
+  @IsString()
+  @MaxLength(120)
   @Matches(PUBLIC_SLUG_PATTERN)
   category?: string;
 }

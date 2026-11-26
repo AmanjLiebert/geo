@@ -5,8 +5,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { createPortal } from "react-dom";
 import { GeoCloseIcon, GeoSearchIcon } from "@/components/geo-icons";
-import { searchContent } from "@/content/repository";
 import styles from "./navbar-search.module.css";
+
+type Suggestion = { kind: string; slug: string; title: string; href: string };
 
 export function NavbarSearch() {
   const [open, setOpen] = useState(false);
@@ -16,7 +17,28 @@ export function NavbarSearch() {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const results = query.trim().length > 1 ? searchContent({ q: query }).slice(0, 5) : [];
+  const [suggestions, setSuggestions] = useState<{ query: string; results: Suggestion[]; unavailable: boolean } | null>(null);
+  const term = query.trim();
+  const current = suggestions?.query === term ? suggestions : null;
+
+  useEffect(() => {
+    if (!open || term.length < 2) return;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const response = await fetch(`/search/suggestions?${new URLSearchParams({ q: term })}`, { signal: controller.signal });
+        if (!response.ok) throw new Error("Suggestions unavailable");
+        const data = await response.json() as { results: Suggestion[]; recordsUnavailable: boolean };
+        if (!controller.signal.aborted) setSuggestions({ query: term, results: data.results, unavailable: data.recordsUnavailable });
+      } catch {
+        if (!controller.signal.aborted) setSuggestions({ query: term, results: [], unavailable: true });
+      }
+    }, 250);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [open, term]);
 
   const openSearch = () => {
     if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
@@ -68,11 +90,15 @@ export function NavbarSearch() {
         <form className={styles.form} action="/search" onSubmit={closeSearch}>
           <GeoSearchIcon aria-hidden="true" />
           <label className="sr-only" htmlFor="navbar-search-input">Search the geological archive</label>
-          <input ref={inputRef} id="navbar-search-input" name="q" value={query} onChange={(event) => setQuery(event.target.value)} autoComplete="off" placeholder="Search" />
+          <input ref={inputRef} id="navbar-search-input" name="q" value={query} onChange={(event) => { setSuggestions(null); setQuery(event.target.value); }} maxLength={120} autoComplete="off" placeholder="Search…" />
           <button className={styles.escape} type="button" onClick={closeSearch} aria-label="Close search">ESC</button>
         </form>
-        {query.trim().length > 1 && <div className={styles.matches} aria-live="polite">
-          {results.length ? results.map((result) => <Link href={result.href} key={`${result.kind}-${result.slug}`} onClick={closeSearch}><span>{result.title}</span><ArrowUpRight aria-hidden="true" /></Link>) : <p>No matches found</p>}
+        {term.length > 1 && <div className={styles.matches} aria-live="polite">
+          {!current && <p>Searching…</p>}
+          {current?.unavailable && <p>Published record suggestions are temporarily unavailable.</p>}
+          {current && !current.unavailable && current.results.length === 0 && <p>No suggestions found</p>}
+          {current?.results.map((result) => <Link href={result.href} key={`${result.kind}-${result.slug}`} onClick={closeSearch}><span>{result.title}</span><ArrowUpRight aria-hidden="true" /></Link>)}
+          <Link href={`/search?${new URLSearchParams({ q: term })}`} onClick={closeSearch}><span>See all results</span><ArrowUpRight aria-hidden="true" /></Link>
         </div>}
       </div>
     </div>, document.body)}

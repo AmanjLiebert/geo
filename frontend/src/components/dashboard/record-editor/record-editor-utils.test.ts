@@ -612,7 +612,7 @@ describe("record-editor-utils", () => {
       fields: [],
     };
 
-    it("renders 'Change classification' button when onChangeClassification is provided in create mode", () => {
+    it("renders a change category or type button in create mode", () => {
       const html = renderToStaticMarkup(
         createElement(RecordTemplateForm, {
           template: mockTemplate,
@@ -625,10 +625,10 @@ describe("record-editor-utils", () => {
           onCancel: () => {},
         }),
       );
-      expect(html).toContain("Change classification");
+      expect(html).toContain("Change category or type");
     });
 
-    it("renders 'Change classification' button when onChangeClassification is provided in edit mode (unclassified draft)", () => {
+    it("renders a change category or type button for an unclassified draft", () => {
       const html = renderToStaticMarkup(
         createElement(RecordTemplateForm, {
           template: mockTemplate,
@@ -641,10 +641,10 @@ describe("record-editor-utils", () => {
           onCancel: () => {},
         }),
       );
-      expect(html).toContain("Change classification");
+      expect(html).toContain("Change category or type");
     });
 
-    it("does NOT render 'Change classification' button when onChangeClassification is undefined (already classified draft in edit mode)", () => {
+    it("omits the category or type button for a classified draft", () => {
       const html = renderToStaticMarkup(
         createElement(RecordTemplateForm, {
           template: mockTemplate,
@@ -657,7 +657,7 @@ describe("record-editor-utils", () => {
           onCancel: () => {},
         }),
       );
-      expect(html).not.toContain("Change classification");
+      expect(html).not.toContain("Change category or type");
     });
 
     it("renders helper notice for General geological record with no custom attributes", () => {
@@ -679,9 +679,9 @@ describe("record-editor-utils", () => {
           onCancel: () => {},
         }),
       );
-      expect(html).toContain("General geological record template");
+      expect(html).toContain("Scientific fields");
       expect(html).toContain(
-        "This general geological record uses the common sections below",
+        "This record type has no scientific fields to fill in.",
       );
     });
 
@@ -761,6 +761,8 @@ describe("record-editor-utils", () => {
       const html = renderToStaticMarkup(
         createElement(RecordStructureSelector, {
           categories,
+          isOpening: false,
+          openingError: null,
           initialSelection: {
             parentCategoryId: "cat-managed-root",
             categoryId: "cat-managed-root",
@@ -771,15 +773,17 @@ describe("record-editor-utils", () => {
         }),
       );
       expect(html).toContain("Managed Region");
-      expect(html).toContain("Classification level");
-      expect(html).toContain("Attach directly to general");
-      expect(html).toContain("Select a specific");
+      expect(html).toContain("Subcategory (optional)");
+      expect(html).toContain("Use Managed Region");
+      expect(html).toContain("Managed District");
     });
 
     it("renders subcategories directly without direct attachment radio when root forbids direct records", () => {
       const html = renderToStaticMarkup(
         createElement(RecordStructureSelector, {
           categories,
+          isOpening: false,
+          openingError: null,
           initialSelection: {
             parentCategoryId: "cat-specialist-root",
             categoryId: "cat-specialist-child",
@@ -790,9 +794,24 @@ describe("record-editor-utils", () => {
         }),
       );
       expect(html).toContain("Fossils");
-      expect(html).toContain("Select subcategory branch (required)");
+      expect(html).toContain("Subcategory (required)");
       expect(html).toContain("Invertebrates");
-      expect(html).not.toContain("Attach directly to general");
+      expect(html).not.toContain("Use Fossils");
+    });
+
+    it("preselects a browsed descendant and shows its full path under the root", () => {
+      const district = categories[1];
+      const site = { ...district, id: "cat-managed-site", parentId: district.id, name: "Fossil Site" };
+      const html = renderToStaticMarkup(createElement(RecordStructureSelector, {
+        categories: [...categories, site],
+        initialSelection: { parentCategoryId: null, categoryId: null, isDirectAttachment: false, recordTypeId: null },
+        initialCategoryId: site.id,
+        isOpening: false,
+        openingError: null,
+        onConfirm: () => {},
+      }));
+      expect(html).toContain('value="cat-managed-root" selected=""');
+      expect(html).toContain('value="cat-managed-site" selected="">Managed District / Fossil Site');
     });
   });
 

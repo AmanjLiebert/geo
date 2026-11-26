@@ -148,4 +148,19 @@ describe("public scientific API", () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(String(fetchMock.mock.calls[2]?.[0])).toContain("offset=100");
   });
+
+  it("loads categories beyond the first page so published search links resolve", async () => {
+    const laterCategory = { ...category, slug: "later-category", image: null };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        items: Array.from({ length: 100 }, () => category), total: 101, limit: 100, offset: 0,
+      })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        items: [laterCategory], total: 101, limit: 100, offset: 100,
+      })));
+    vi.stubGlobal("fetch", fetchMock);
+
+    expect((await listPublicCategories()).at(-1)).toEqual(laterCategory);
+    expect(String(fetchMock.mock.calls[1]?.[0])).toContain("offset=100");
+  });
 });

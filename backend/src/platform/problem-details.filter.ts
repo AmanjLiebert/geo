@@ -18,7 +18,7 @@ interface ProblemDetails {
   instance: string;
   requestId: string;
   timestamp: string;
-  code?: 'reauthentication_required';
+  code?: 'mfa_required' | 'reauthentication_required';
 }
 
 function safeProblemCode(exception: HttpException): ProblemDetails['code'] {
@@ -26,9 +26,10 @@ function safeProblemCode(exception: HttpException): ProblemDetails['code'] {
   if (
     typeof response === 'object' &&
     response !== null &&
-    (response as Record<string, unknown>).code === 'reauthentication_required'
+    ((response as Record<string, unknown>).code === 'mfa_required' ||
+      (response as Record<string, unknown>).code === 'reauthentication_required')
   ) {
-    return 'reauthentication_required';
+    return (response as Record<string, unknown>).code as ProblemDetails['code'];
   }
   return undefined;
 }

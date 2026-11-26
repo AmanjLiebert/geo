@@ -101,6 +101,7 @@ export type StructureCategory = {
   locale: string;
   translationAvailable: boolean;
   imageMediaAssetId?: string | null;
+  draftRevision?: { imageMediaAssetId: string | null };
 };
 
 export type CategoryRecordType = {
@@ -681,6 +682,7 @@ export function validateCategoryListResponse(data: unknown): {
       locale,
       translationAvailable,
       imageMediaAssetId,
+      draftRevision,
     } = item;
 
     if (
@@ -718,6 +720,10 @@ export function validateCategoryListResponse(data: unknown): {
       locale: locale.trim(),
       translationAvailable,
       imageMediaAssetId: imageMediaAssetId ? imageMediaAssetId.trim() : null,
+      ...(isRecord(draftRevision) &&
+        (typeof draftRevision.imageMediaAssetId === "string" || draftRevision.imageMediaAssetId === null) && {
+          draftRevision: { imageMediaAssetId: draftRevision.imageMediaAssetId?.trim() || null },
+        }),
     });
   }
 

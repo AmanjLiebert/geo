@@ -42,6 +42,13 @@ export type ManagedCategory = {
   hasUnpublishedChanges: boolean;
 };
 
+export function getDashboardCategoryImageId(category: {
+  imageMediaAssetId?: string | null;
+  draftRevision?: { imageMediaAssetId: string | null } | null;
+}): string | null {
+  return category.draftRevision ? category.draftRevision.imageMediaAssetId : (category.imageMediaAssetId ?? null);
+}
+
 export function getCategoryBadgeState(item: ManagedCategory): CategoryBadgeState {
   if (item.status === "archived") return "removed";
   if (item.displayState === "published") return "published";

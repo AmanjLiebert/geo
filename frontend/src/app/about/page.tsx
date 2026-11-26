@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 export default async function AboutPage() {
   const page = await getPublishedAbout();
   return (
-    <main className={styles.page}>
+    <main id="main-content" tabIndex={-1} className={styles.page}>
       {page?.content ? <AboutArticle content={page.content} publishedAt={page.publishedAt} /> : (
         <header className={styles.empty}>
           <h1>About Geo-Kurdistan</h1>

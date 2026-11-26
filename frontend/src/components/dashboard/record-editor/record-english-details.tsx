@@ -105,7 +105,7 @@ export function RecordEnglishDetails({
   return (
     <section className={styles.stepCard} aria-labelledby="record-details-title">
       <div className={styles.stepHeader}>
-        <h2 id="record-details-title" className={styles.stepTitle}>
+        <h2 id="record-details-title" className={styles.stepTitle} tabIndex={-1}>
           Record details
         </h2>
         <p className={styles.stepDescription}>

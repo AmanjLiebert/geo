@@ -305,11 +305,29 @@ async function request(path: string): Promise<unknown> {
 }
 
 export async function listPublicCategories(): Promise<PublicCategory[]> {
-  const value = await request(`${PUBLIC_API_PREFIX}/categories?limit=100&locale=en`);
-  return validateList(value, isPublicCategory).items;
+  const items: PublicCategory[] = [];
+  let total = 0;
+  do {
+    const offset = items.length ? `&offset=${items.length}` : "";
+    const value = await request(`${PUBLIC_API_PREFIX}/categories?limit=100&locale=en${offset}`);
+    const page = validateList(value, isPublicCategory);
+    total = page.total;
+    items.push(...page.items);
+    if (page.items.length === 0 && items.length < total) {
+      throw new PublicScientificApiError("Published collection data is unavailable.", 502);
+    }
+  } while (items.length < total);
+  return items;
 }
 
-export async function listPublicRecords(category?: string): Promise<PublicRecordSummary[]> {
+export async function listRecentPublicRecords(): Promise<PublicRecordSummary[]> {
+  return listPublicRecords(undefined, { maximum: 6 });
+}
+
+export async function listPublicRecords(
+  category?: string,
+  { query, maximum = Number.POSITIVE_INFINITY }: { query?: string; maximum?: number } = {},
+): Promise<PublicRecordSummary[]> {
   if (category && !PUBLIC_SLUG.test(category)) {
     throw new PublicScientificApiError("Published content was not found.", 404);
   }
@@ -317,10 +335,14 @@ export async function listPublicRecords(category?: string): Promise<PublicRecord
   let offset = 0;
   let total = 0;
   do {
-    const categoryQuery = category ? `&category=${encodeURIComponent(category)}` : "";
-    const value = await request(
-      `${PUBLIC_API_PREFIX}/records?limit=100&offset=${offset}&locale=en${categoryQuery}`,
-    );
+    const params = new URLSearchParams({
+      limit: String(Math.min(100, maximum - items.length)),
+      offset: String(offset),
+      locale: "en",
+    });
+    if (category) params.set("category", category);
+    if (query) params.set("q", query);
+    const value = await request(`${PUBLIC_API_PREFIX}/records?${params}`);
     const page = validateList(value, isPublicRecordSummary);
     items.push(...page.items);
     total = page.total;
@@ -328,8 +350,8 @@ export async function listPublicRecords(category?: string): Promise<PublicRecord
     if (page.items.length === 0 && offset < total) {
       throw new PublicScientificApiError("Published collection data is unavailable.", 502);
     }
-  } while (offset < total);
-  return items;
+  } while (offset < total && items.length < maximum);
+  return items.slice(0, maximum);
 }
 
 export async function getPublicRecord(publicId: string): Promise<PublicRecordDetail> {

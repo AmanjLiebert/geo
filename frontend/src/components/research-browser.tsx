@@ -222,7 +222,7 @@ export function ResearchBrowser({ entries, initialView }: { entries: ResearchEnt
     return () => { cancelAnimationFrame(initialFrame); window.removeEventListener("popstate", pop); window.removeEventListener("keydown", key); };
   }, [close, navigate]);
   useEffect(() => { document.title = `${entry ? `${view.mode === "read" ? "Read: " : ""}${entry.publication.title}` : "Research"} | Geo-Kurdistan`; }, [entry, view.mode]);
-  return <main className={styles.page}>
+  return <main id="main-content" tabIndex={-1} className={styles.page}>
     {view.mode !== "library" && <nav className={styles.toolbar} aria-label="Research navigation"><button data-ui-action="back" className={styles.action} onClick={close}><ArrowLeft aria-hidden="true" />{view.mode === "read" ? "Close reader" : "Back to research"}</button><span>{view.mode === "read" ? "Publication reader" : "Publication details"}</span>{view.mode === "read" && <Action action="secondary" view={{ ...view, mode: "library", slug: undefined, pdf: false }} navigate={navigate}>Research library <BookOpenText aria-hidden="true" /></Action>}</nav>}
     {view.mode === "library" ? <Library key={`${view.q}:${view.type}`} entries={entries} view={view} navigate={navigate} /> : entry ? view.mode === "read" ? <Reader entry={entry} view={view} navigate={navigate} /> : <Publication entry={entry} view={view} navigate={navigate} /> : <div className={styles.empty}><h1>Publication not found</h1><Action action="back" view={{ ...view, mode: "library" }} navigate={navigate}>Back to research</Action></div>}
   </main>;

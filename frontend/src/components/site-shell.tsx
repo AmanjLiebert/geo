@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "@/components/safe-link";
-import { Archive, ArrowRight, BookOpenText, Compass, MapPinned, type LucideIcon } from "lucide-react";
+import { ArrowRight, Compass, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { NeoBadge } from "./neo-badge";
 import { HomePreviewNotice } from "./home-preview-notice";
@@ -22,6 +22,7 @@ function BrutalBrand({ light = false }: { light?: boolean }) {
 export function SiteHeader() {
   return (
     <>
+      <a className="skip-link public-skip-link" href="#main-content">Skip to main content</a>
       <HomePreviewNotice />
       <ScrollAwareHeader>
       <div className="brutal-nav-wrap">
@@ -52,38 +53,28 @@ export function SiteFooter() {
             <BrutalBrand light />
             <p>A public place to explore published geological records and research from the Kurdistan Region.</p>
             <NeoBadge className="brutal-footer-badge" variant="clay">Geological archive</NeoBadge>
-            <div className="brutal-footer-shortcuts" aria-label="Archive shortcuts">
-              <Link href="/explore" aria-label="Browse all geological collections"><Archive aria-hidden="true" /></Link>
-              <Link href="/maps" aria-label="Open the geological map"><MapPinned aria-hidden="true" /></Link>
-              <Link href="/research" aria-label="Open the research library"><BookOpenText aria-hidden="true" /></Link>
-            </div>
           </section>
 
           <nav className="brutal-footer-directory" aria-label="Footer navigation">
             <section>
-              <h3>Catalogue</h3>
+              <h2>Catalogue</h2>
               <Link href="/explore">Published collections</Link>
-              <Link href="/maps">Geological map</Link>
               <Link href="/search">Search archive</Link>
             </section>
             <section>
-              <h3>Explore</h3>
-              <Link href="/explore">All collections</Link>
-              <Link href="/maps">Interactive map</Link>
-              <Link href="/field">Field notes</Link>
-              <Link href="/search">Search archive</Link>
+              <h2>Places</h2>
+              <Link href="/#places">Map preview</Link>
+              <Link href="/field">About field notes</Link>
             </section>
             <section>
-              <h3>Resources</h3>
+              <h2>Resources</h2>
               <Link href="/research">Research library</Link>
-              <Link href="/field">Field notes</Link>
-              <Link href="/explore">Geological records</Link>
+              <Link href="/image-credits">Image credits</Link>
             </section>
             <section>
-              <h3>Project</h3>
+              <h2>Project</h2>
               <Link href="/about">About the project</Link>
               <Link href="/account">Account</Link>
-              <Link href="/image-credits">Image credits</Link>
               <span>English interface</span>
             </section>
           </nav>

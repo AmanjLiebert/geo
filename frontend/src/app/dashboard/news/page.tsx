@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "@/components/safe-link";
+import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
 import { Newspaper, RotateCcw, AlertTriangle, Lock, ShieldAlert, Clock } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import {
@@ -142,17 +143,7 @@ export default function DashboardNewsPage() {
 
   return (
     <div className={styles.container}>
-      <header className={styles.header}>
-        <div className={styles.titleRow}>
-          <div className={styles.titleMark} aria-hidden="true">
-            <Newspaper />
-          </div>
-          <h1 className={styles.title}>News articles</h1>
-        </div>
-        <p className={styles.subtitle}>
-          Browse and filter geological news articles, field discoveries, and institutional announcements.
-        </p>
-      </header>
+      <DashboardPageHeader icon={Newspaper} title="News articles" description="Find geological news, field discoveries, and announcements by status." />
 
       {/* Filter and count bar */}
       <section className={styles.filterBar} aria-label="News filtering and summary">
@@ -273,7 +264,7 @@ export default function DashboardNewsPage() {
           </h2>
           <p className={styles.emptyStateText}>
             {statusFilter === "all"
-              ? "No news articles yet. Articles will appear here once they are added."
+              ? "This list shows existing news articles and their publication status."
               : `No articles currently match the "${formatEditorialStatus(statusFilter)}" filter.`}
           </p>
           {statusFilter !== "all" && (

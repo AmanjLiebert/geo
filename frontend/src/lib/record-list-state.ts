@@ -168,13 +168,13 @@ export function buildRecordEditHref(
 
 export function buildNewRecordHref(
   returnTo?: string | null,
-  selection?: { categoryId: string; recordTypeId: string },
+  selection?: { categoryId: string; recordTypeId?: string },
 ): string {
   const params = new URLSearchParams();
   if (returnTo) params.set("returnTo", returnTo);
   if (selection) {
     params.set("categoryId", selection.categoryId);
-    params.set("recordTypeId", selection.recordTypeId);
+    if (selection.recordTypeId) params.set("recordTypeId", selection.recordTypeId);
   }
   const queryString = params.toString();
   return queryString

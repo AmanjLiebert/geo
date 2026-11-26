@@ -1,6 +1,7 @@
 import {
   BookOpen,
   FileText,
+  FolderTree,
   Globe,
   LayoutDashboard,
   Newspaper,
@@ -21,6 +22,8 @@ export function DashboardNavIcon({ id, ...props }: DashboardNavIconProps) {
   switch (id) {
     case "records":
       return <FileText {...props} />;
+    case "categories":
+      return <FolderTree {...props} />;
     case "research":
       return <BookOpen {...props} />;
     case "news":

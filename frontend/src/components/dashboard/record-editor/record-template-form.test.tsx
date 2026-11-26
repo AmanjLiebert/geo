@@ -61,4 +61,22 @@ describe("RecordTemplateForm progressive disclosure", () => {
     expect(html).toContain("Texture notes");
     expect(html).toContain('value="Porphyritic"');
   });
+
+  it("links a server validation error to its optional field and exposes the inline description", () => {
+    const html = renderToStaticMarkup(createElement(RecordTemplateForm, {
+      template,
+      categoryName: "Rocks and minerals",
+      recordTypeName: "Rock specimen",
+      initialAttributes: {},
+      mode: "edit",
+      isSaving: false,
+      serverValidationIssues: [{ field: "texture", message: "Enter a recognized texture." }],
+      onSubmit: vi.fn(),
+      onCancel: vi.fn(),
+    }));
+    expect(html).toMatch(/href="#[^"]+-field-texture"/);
+    expect(html).toMatch(/aria-describedby="[^"]+-field-texture-error"/);
+    expect(html).toContain("Check the highlighted fields");
+    expect(html).toContain("Enter a recognized texture.");
+  });
 });

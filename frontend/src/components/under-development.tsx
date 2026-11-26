@@ -9,7 +9,7 @@ type Props = { code: string; eyebrow: string; title: string; message: string; ic
 
 export function UnderDevelopment({ code, eyebrow, title, message, icon: Icon }: Props) {
   return (
-    <main className={styles.page} data-development-page>
+    <main id="main-content" tabIndex={-1} className={styles.page} data-development-page>
       <section className={styles.panel} aria-labelledby="development-title">
 
         <div className={styles.copy}>

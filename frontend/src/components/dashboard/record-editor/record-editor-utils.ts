@@ -115,6 +115,25 @@ export function buildCategoryTree(categories: StructureCategory[]): CategoryTree
   });
 }
 
+/** Returns the path from the root to a category, including both ends. */
+export function getRecordCategoryPath(
+  categories: StructureCategory[],
+  categoryId: string | null | undefined,
+): StructureCategory[] {
+  const path: StructureCategory[] = [];
+  const visited = new Set<string>();
+  let id = categoryId;
+  while (id && !visited.has(id)) {
+    const category = categories.find((item) => item.id === id);
+    if (!category) break;
+    visited.add(id);
+    path.push(category);
+    if (category.parentId === null) return path.reverse();
+    id = category.parentId;
+  }
+  return [];
+}
+
 /**
  * Orders template fields so required fields appear first,
  * ordered by position and stableKey, followed by optional fields.

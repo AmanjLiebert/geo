@@ -29,11 +29,11 @@ function EditCategoryContent() {
     };
   }, []);
 
-  if (!categoryId) return <main><p>No category selected.</p><Link href="/dashboard/categories">Return to categories</Link></main>;
-  if (loading) return <main><p role="status">Loading category…</p></main>;
-  if (error) return <main><p role="alert">{error}</p></main>;
+  if (!categoryId) return <div><p>No category selected.</p><Link href="/dashboard/categories">Return to categories</Link></div>;
+  if (loading) return <div><p role="status">Loading category…</p></div>;
+  if (error) return <div><p role="alert">{error}</p></div>;
   const category = items.find((item) => item.id === categoryId);
-  if (!category) return <main><p role="alert">The category is unavailable.</p><Link href="/dashboard/categories">Return to categories</Link></main>;
+  if (!category) return <div><p role="alert">The category is unavailable.</p><Link href="/dashboard/categories">Return to categories</Link></div>;
   return (
     <CategoryEditor
       mode="edit"
@@ -45,7 +45,7 @@ function EditCategoryContent() {
 
 export default function EditCategoryPage() {
   return (
-    <Suspense fallback={<main><p role="status">Loading category…</p></main>}>
+    <Suspense fallback={<div><p role="status">Loading category…</p></div>}>
       <EditCategoryContent />
     </Suspense>
   );

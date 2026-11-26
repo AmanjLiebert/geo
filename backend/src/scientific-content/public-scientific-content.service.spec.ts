@@ -141,6 +141,24 @@ describe('PublicScientificContentService', () => {
     expect(sql).not.toContain('owner_user_id');
   });
 
+  it('uses the same publication and literal keyword gates for search rows and counts', async () => {
+    const query = vi.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([{ total: '0' }]);
+    const service = new PublicScientificContentService({ query } as unknown as DataSource);
+
+    await service.listRecords('en', 5, 0, undefined, '  Calcite 50%  ');
+
+    expect(query.mock.calls[0]?.[1]).toEqual(['en', null, 5, 0, 'Calcite 50%']);
+    expect(query.mock.calls[1]?.[1]).toEqual(['en', null, 'Calcite 50%']);
+    for (const [sql] of query.mock.calls) {
+      expect(sql).toContain("r.status = 'published'");
+      expect(sql).toContain("t.status = 'published'");
+      expect(sql).toContain("p.publication_status = 'published'");
+      expect(sql).toContain('strpos(');
+      expect(sql).not.toContain('Calcite 50%');
+      expect(sql).not.toContain('record_locations');
+    }
+  });
+
   it('returns labelled fields, public-safe locations, and attached references', async () => {
     const query = vi
       .fn()
