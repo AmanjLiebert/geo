@@ -131,7 +131,7 @@ img { display: block; }
 .brutal-footer-grid { display: grid; grid-template-columns: minmax(300px, 1.6fr) minmax(0, 4fr); gap: 18px; align-items: stretch; }
 .brutal-footer-brand-panel { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; padding: 24px; background: var(--limestone); border: var(--neo-border); border-radius: var(--neo-radius); box-shadow: var(--neo-shadow); }
 .brutal-brand-light { width: 100%; display: grid; grid-template-columns: 84px minmax(0,1fr); align-self: auto; gap: 14px; padding: 0 0 18px; background: transparent; border: 0; border-bottom: 2px solid var(--carbon); }
-.brutal-brand-light .brutal-brand-image { width: 84px; height: 54px; }
+.brutal-brand-light .brutal-brand-image { width: 54px; height: 54px; }
 .brutal-brand-light .brutal-brand-copy { color: var(--carbon); }
 .brutal-brand-light .brutal-brand-copy strong { font-size: 19px; letter-spacing: -.025em; text-transform: none; }
 .brutal-brand-light .brutal-brand-copy small { font-size: 9px; }
@@ -3258,7 +3258,7 @@ img { display: block; }
     gap: 11px;
     padding-bottom: 12px;
   }
-  .brutal-brand-light .brutal-brand-image { width: 52px; height: 34px; }
+  .brutal-brand-light .brutal-brand-image { width: 34px; height: 34px; }
   .brutal-brand-light .brutal-brand-copy strong { font-size: 17px; }
   .brutal-footer-brand-panel > p { margin-top: 12px; font-size: 13px; line-height: 1.5; }
   .brutal-footer-badge { margin-top: 12px; }

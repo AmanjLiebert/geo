@@ -12,8 +12,8 @@ import { AccountNav } from "./account-nav";
 function BrutalBrand({ light = false }: { light?: boolean }) {
   return (
     <Link className={`brutal-brand${light ? " brutal-brand-light" : " brutal-header-brand"}`} href="/" aria-label="Geo-Kurdistan home">
-      <Image className="brutal-brand-image" src="/assets/optimized/brand-mark-1145eca27c6fed77.webp" alt="" width={190} height={109} priority={!light} />
-      <span className="brutal-brand-copy"><strong>Geo—Kurdistan</strong><small>Geological archive</small></span>
+      <Image className="brutal-brand-image" src={light ? "/brand/zagros-fold.svg" : "/brand/zagros-fold-reverse.svg"} alt="" width={40} height={40} priority={!light} />
+      <span className="brutal-brand-copy"><strong translate="no">Geo-Kurdistan</strong><small>Geological archive</small></span>
     </Link>
   );
 }
