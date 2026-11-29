@@ -1,13 +1,8 @@
 import Image from "next/image";
 import { ArrowUpRight, Mail } from "lucide-react";
 import type { AboutContent } from "@/lib/about-content";
+import { publicEmailHref } from "@/lib/public-email";
 import styles from "./page.module.css";
-
-function emailHref(email: string): string | undefined {
-  return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)
-    ? `mailto:${encodeURIComponent(email).replace("%40", "@")}`
-    : undefined;
-}
 
 function profileHref(link: string): string | undefined {
   try {
@@ -26,7 +21,7 @@ export function AboutArticle({ content, publishedAt, preview = false }: {
   const Title = preview ? "h2" : "h1";
   const Heading = preview ? "h3" : "h2";
   const ItemHeading = preview ? "h4" : "h3";
-  const contact = emailHref(content.contactEmail);
+  const contact = publicEmailHref(content.contactEmail);
   return (
     <article className={styles.article}>
       <header className={styles.hero}>
@@ -69,7 +64,7 @@ export function AboutArticle({ content, publishedAt, preview = false }: {
         {content.profilesTitle && <Heading>{content.profilesTitle}</Heading>}
         <ul className={styles.people}>
           {content.profiles.map((person, index) => {
-            const email = emailHref(person.email);
+            const email = publicEmailHref(person.email);
             const link = profileHref(person.link);
             return (
               <li key={index} className={styles.person}>

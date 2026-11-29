@@ -11,6 +11,7 @@ import {
 import { ArrowRight, LogOut, Phone, ShieldCheck } from "lucide-react";
 import { FormEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useAuth } from "@/components/auth-provider";
+import Link from "@/components/safe-link";
 import { exchangeFirebaseToken } from "@/lib/auth-api";
 import { getFirebaseAuth, isFirebaseConfigured } from "@/lib/firebase-auth";
 import { firebaseAuthMessage, isE164PhoneNumber, normalizePhoneNumber } from "@/lib/phone-auth";
@@ -61,8 +62,9 @@ export function AccountPanel() {
     }
   };
 
-  const sendPhoneCode = async (event: FormEvent) => {
+  const sendPhoneCode = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (activity !== "idle" || new FormData(event.currentTarget).get("phone-consent") !== "on") return;
     setActivity("phone-send");
     setMessage(null);
     try {
@@ -138,6 +140,7 @@ export function AccountPanel() {
         <button className={styles.secondaryAction} type="button" onClick={endSession} disabled={activity !== "idle"}>
           <LogOut aria-hidden="true" />{activity === "signout" ? "Signing out…" : "Sign out"}
         </button>
+        <p className={styles.privacy}><Link href="/privacy#account-deletion">Request account deletion</Link></p>
       </section>
     );
   }
@@ -160,14 +163,18 @@ export function AccountPanel() {
           {!confirmation ? (
             <form className={styles.form} onSubmit={sendPhoneCode}>
               <label htmlFor="account-phone">Phone number</label>
-              <div className={styles.inputRow}><Phone aria-hidden="true" /><input id="account-phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="+964 750 000 0000" value={phone} onChange={(event) => setPhone(event.target.value)} required /></div>
+              <div className={styles.inputRow}><Phone aria-hidden="true" /><input id="account-phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="+964 750 000 0000" value={phone} onChange={(event) => setPhone(event.target.value)} required /></div>
+              <label className={styles.phoneConsent}>
+                <input type="checkbox" name="phone-consent" required />
+                <span>I agree to send my number to Google for SMS verification. Google stores it to help prevent spam and abuse across its services.</span>
+              </label>
               <div id="account-recaptcha" className={styles.recaptcha} />
               <button className={styles.secondaryAction} type="submit" disabled={activity !== "idle"}>{activity === "phone-send" ? "Sending…" : "Send verification code"}</button>
             </form>
           ) : (
             <form className={styles.form} onSubmit={confirmPhoneCode}>
               <label htmlFor="account-code">Verification code</label>
-              <input id="account-code" className={styles.codeInput} inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(event) => setCode(event.target.value)} minLength={6} maxLength={6} required />
+              <input id="account-code" name="verification-code" className={styles.codeInput} inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(event) => setCode(event.target.value)} minLength={6} maxLength={6} required />
               <button className={styles.secondaryAction} type="submit" disabled={activity !== "idle"}>{activity === "phone-confirm" ? "Verifying…" : "Verify and sign in"}</button>
               <button className={styles.textAction} type="button" onClick={() => { setConfirmation(null); setCode(""); setMessage(null); }}>Use another number</button>
             </form>
@@ -175,7 +182,10 @@ export function AccountPanel() {
         </>
       )}
       {message && <p className={styles.message} role="alert">{message}</p>}
-      <p className={styles.privacy}>No password needed. Use Google or a one-time phone code.</p>
+      <nav className={styles.privacy} aria-label="Account policies">
+        <Link href="/privacy">Privacy notice</Link>
+        <Link href="/terms">Terms of use</Link>
+      </nav>
     </section>
   );
 }

@@ -27,6 +27,8 @@
 .divider::before,.divider::after { content: ""; height: 1px; flex: 1; background: var(--line); }
 .form { display: grid; gap: 10px; }
 .form label { font-size: 12px; font-weight: 650; }
+.form .phoneConsent { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding-block: 6px; font-size: 14px; font-weight: 400; cursor: pointer; }
+.phoneConsent input { flex: none; inline-size: 18px; block-size: 18px; margin-block-start: 2px; accent-color: var(--shale); }
 .inputRow { display: grid; grid-template-columns: 40px minmax(0,1fr); align-items: center; background: var(--fossil); border: 1px solid var(--line); border-radius: 8px; }
 .inputRow svg { width: 17px; justify-self: center; color: var(--ink-soft); }
 .inputRow input,.codeInput { min-width: 0; width: 100%; min-height: 48px; padding: 12px; border: 0; border-radius: 8px; background: transparent; font-size: 14px; }
@@ -35,7 +37,8 @@
 .form .secondaryAction { margin-top: 6px; }
 .textAction { min-height: 44px; justify-self: center; border: 0; background: transparent; color: var(--iron); text-decoration: underline; font-size: 12px; cursor: pointer; }
 .message,.invitation,.note,.state { margin-block: 18px; padding: 14px; background: var(--fossil); border-inline-start: 3px solid var(--shale); font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
-.privacy { margin-top: 24px; text-align: center; color: var(--ink-soft); font-size: 11px; line-height: 1.7; }
+.privacy { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 18px; margin-top: 24px; font-size: 14px; }
+.privacy a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: underline; text-underline-offset: .2em; }
 .accountFacts div { display: flex; justify-content: space-between; gap: 16px; padding-block: 12px; border-bottom: 1px solid var(--line); font-size: 13px; }
 .accountFacts dd { text-transform: capitalize; overflow-wrap: anywhere; }
 @media (max-width: 760px) {

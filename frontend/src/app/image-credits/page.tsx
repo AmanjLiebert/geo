@@ -15,5 +15,12 @@ export default function ImageCreditsPage() {
         <p>Licensed under <a href={image.licenceUrl}>{image.licence}</a>.</p>
       </article>)}
     </section>
+    <section className="shell" style={{ paddingBlockEnd: "2rem" }} aria-labelledby="font-licences">
+      <h2 id="font-licences">Font licences</h2>
+      <ul style={{ paddingInlineStart: "1.5rem", textDecoration: "underline" }}>
+        <li><a href="/licenses/atkinson-hyperlegible-next.txt">Atkinson Hyperlegible Next licence</a></li>
+        <li><a href="/licenses/ibm-plex-mono.txt">IBM Plex Mono licence</a></li>
+      </ul>
+    </section>
   </main>;
 }

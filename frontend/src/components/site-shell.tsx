@@ -75,6 +75,8 @@ export function SiteFooter() {
               <h2>Project</h2>
               <Link href="/about">About the project</Link>
               <Link href="/account">Account</Link>
+              <Link href="/privacy">Privacy notice</Link>
+              <Link href="/terms">Terms of use</Link>
               <span>English interface</span>
             </section>
           </nav>
