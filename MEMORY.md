@@ -6,12 +6,14 @@ This file is the small, durable index for delegated work. It is not a combined p
 
 | Field | Value |
 | --- | --- |
-| Task | Public privacy and account transparency |
-| Task folder | `docs/agent-work/public-privacy-checklist/` |
+| Task | Google-only sign-in |
+| Task folder | `docs/agent-work/google-only-sign-in/` |
 | Status | `IMPLEMENTED_AWAITING_REVIEW` |
 | Implementer | Codex |
 | Reviewer | Independent review pending |
-| Plan gate | Confirm the operator, monitored privacy contact, retention, and deployed browser storage. Independently verify the account consent and policy flows before release. |
+| Plan gate | Independently verify Google sign-in, blocked phone exchange, and access for any existing privileged accounts before release. |
+
+The public privacy checklist remains `IMPLEMENTED_AWAITING_REVIEW` in `docs/agent-work/public-privacy-checklist/`. Google-only sign-in supersedes its phone consent flow. Its operator, contact, retention, and deployed browser storage checks remain open.
 
 The previous dashboard usability changes remain `IMPLEMENTED_AWAITING_REVIEW` in `docs/agent-work/dashboard-workflow-redesign/`.
 
