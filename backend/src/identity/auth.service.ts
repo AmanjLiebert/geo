@@ -7,7 +7,11 @@ import { Environment } from '../config/environment';
 import { UserRole, UserStatus } from './access-control';
 import { AuthContext } from './auth-context';
 import { ExternalIdentityEntity } from './entities/external-identity.entity';
-import { IdentityInvitationEntity, InvitationStatus } from './entities/identity-invitation.entity';
+import {
+  IdentityInvitationEntity,
+  InvitationRecipientType,
+  InvitationStatus,
+} from './entities/identity-invitation.entity';
 import { SecurityAuditEventEntity } from './entities/security-audit-event.entity';
 import { UserSessionEntity } from './entities/user-session.entity';
 import { UserEntity } from './entities/user.entity';
@@ -46,12 +50,7 @@ export class AuthService {
   ) {}
 
   async createSession(idToken: string, invitationToken?: string): Promise<SessionExchangeResult> {
-    let identity: VerifiedIdentity;
-    try {
-      identity = await this.identityVerifier.verifyIdToken(idToken);
-    } catch {
-      throw new UnauthorizedException('Identity verification failed. Please sign in again.');
-    }
+    const identity = await this.verifyGoogleIdentity(idToken);
 
     const now = new Date();
     const user = await this.dataSource.transaction(async (manager) => {
@@ -89,12 +88,7 @@ export class AuthService {
   }
 
   async reauthenticate(auth: AuthContext, idToken: string): Promise<void> {
-    let identity: VerifiedIdentity;
-    try {
-      identity = await this.identityVerifier.verifyIdToken(idToken);
-    } catch {
-      throw new UnauthorizedException('Identity verification failed. Please sign in again.');
-    }
+    const identity = await this.verifyGoogleIdentity(idToken);
 
     if (identity.subject !== auth.session.providerSubject) {
       throw new ForbiddenException('The reauthentication identity does not match this session.');
@@ -109,6 +103,19 @@ export class AuthService {
         mfaVerifiedAt: identity.mfaVerified ? authenticatedAt : null,
       },
     );
+  }
+
+  private async verifyGoogleIdentity(idToken: string): Promise<VerifiedIdentity> {
+    let identity: VerifiedIdentity;
+    try {
+      identity = await this.identityVerifier.verifyIdToken(idToken);
+    } catch {
+      throw new UnauthorizedException('Identity verification failed. Please sign in again.');
+    }
+    if (identity.signInProvider !== 'google.com') {
+      throw new UnauthorizedException('Sign in with Google to continue.');
+    }
+    return identity;
   }
 
   private async linkIdentity(
@@ -137,7 +144,7 @@ export class AuthService {
         status: UserStatus.ACTIVE,
         displayName: identity.displayName,
         email: identity.emailVerified ? identity.email : null,
-        phone: identity.phone,
+        phone: null,
         createdAt: now,
         updatedAt: now,
         lastSignedInAt: now,
@@ -192,7 +199,6 @@ export class AuthService {
 
       user.displayName = identity.displayName ?? user.displayName;
       user.email = identity.emailVerified ? identity.email : user.email;
-      user.phone = identity.phone ?? user.phone;
       user.lastSignedInAt = now;
       user.updatedAt = now;
       await users.save(user);
@@ -243,9 +249,12 @@ export class AuthService {
       throw new ForbiddenException('The invitation is invalid or no longer available.');
     }
 
-    if (
-      !identityMatchesInvitation(identity, invitation.recipientType, invitation.recipientNormalized)
-    ) {
+    if (invitation.recipientType !== InvitationRecipientType.EMAIL) {
+      throw new ForbiddenException(
+        'Ask the administrator for an invitation to your Google account email.',
+      );
+    }
+    if (!identityMatchesInvitation(identity, invitation.recipientNormalized)) {
       throw new ForbiddenException(
         'The signed-in identity does not match the invitation recipient.',
       );

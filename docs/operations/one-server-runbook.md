@@ -7,7 +7,7 @@
 - Firewall rules allowing only SSH from approved administration addresses plus public TCP 80/443 and UDP 443.
 - A private, encrypted external restic repository for backups.
 - A non-root deployment account with key-only SSH access.
-- A Firebase project with Google/phone authentication and a protected backend service-account file.
+- A Firebase project with Google sign-in and a protected backend service-account file.
 
 ## First deployment
 

@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { InvitationRecipientType } from './entities/identity-invitation.entity';
 import { VerifiedIdentity } from './identity-token-verifier';
 import {
   createOpaqueToken,
@@ -15,7 +14,6 @@ const identity: VerifiedIdentity = {
   signInProvider: 'google.com',
   email: 'Teacher@Example.com',
   emailVerified: true,
-  phone: '+9647501234567',
   displayName: 'Teacher',
   authenticatedAt: new Date(),
   mfaVerified: false,
@@ -29,28 +27,15 @@ describe('identity security utilities', () => {
     expect(tokenHashMatches(`${token}x`, hashToken(token))).toBe(false);
   });
 
-  it('normalizes invitation recipients', () => {
-    expect(
-      normalizeInvitationRecipient(InvitationRecipientType.EMAIL, ' Teacher@Example.COM '),
-    ).toBe('teacher@example.com');
-    expect(normalizeInvitationRecipient(InvitationRecipientType.PHONE, '+964 (750) 123-4567')).toBe(
-      '+9647501234567',
-    );
+  it('normalizes invitation email addresses', () => {
+    expect(normalizeInvitationRecipient(' Teacher@Example.COM ')).toBe('teacher@example.com');
   });
 
-  it('requires a verified email or the matching verified phone identity', () => {
+  it('requires a matching verified email', () => {
+    expect(identityMatchesInvitation(identity, 'teacher@example.com')).toBe(true);
     expect(
-      identityMatchesInvitation(identity, InvitationRecipientType.EMAIL, 'teacher@example.com'),
-    ).toBe(true);
-    expect(
-      identityMatchesInvitation(
-        { ...identity, emailVerified: false },
-        InvitationRecipientType.EMAIL,
-        'teacher@example.com',
-      ),
+      identityMatchesInvitation({ ...identity, emailVerified: false }, 'teacher@example.com'),
     ).toBe(false);
-    expect(
-      identityMatchesInvitation(identity, InvitationRecipientType.PHONE, '+9647501234567'),
-    ).toBe(true);
+    expect(identityMatchesInvitation(identity, 'another@example.com')).toBe(false);
   });
 });

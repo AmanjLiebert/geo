@@ -85,16 +85,12 @@ export class UsersService {
       throw new BadRequestException('Public registration already creates visitor accounts.');
     }
 
-    const recipientNormalized = normalizeInvitationRecipient(input.recipientType, input.recipient);
-    if (
-      (input.recipientType === InvitationRecipientType.EMAIL &&
-        !/^\S+@\S+\.\S+$/.test(recipientNormalized)) ||
-      (input.recipientType === InvitationRecipientType.PHONE &&
-        !/^\+[1-9]\d{7,14}$/.test(recipientNormalized))
-    ) {
-      throw new BadRequestException(
-        'Invitation recipient is not a valid email address or E.164 phone number.',
-      );
+    if (input.recipientType !== InvitationRecipientType.EMAIL) {
+      throw new BadRequestException('Use the recipient’s Google account email for invitations.');
+    }
+    const recipientNormalized = normalizeInvitationRecipient(input.recipient);
+    if (!/^\S+@\S+\.\S+$/.test(recipientNormalized)) {
+      throw new BadRequestException('Invitation recipient is not a valid email address.');
     }
     const rawToken = createOpaqueToken();
     const now = new Date();

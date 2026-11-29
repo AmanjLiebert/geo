@@ -3,6 +3,7 @@ import { DataSource, EntityManager, Repository } from 'typeorm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Environment } from '../config/environment';
 import { UserRole, UserStatus } from './access-control';
+import { AuthContext } from './auth-context';
 import { AuthService } from './auth.service';
 import { ExternalIdentityEntity } from './entities/external-identity.entity';
 import {
@@ -24,14 +25,42 @@ describe('AuthService', () => {
     vi.setSystemTime(now);
   });
 
-  it('revokes every older session when an invitation promotes an existing user', async () => {
+  it.each(['phone', 'password', null])(
+    'rejects %s before changing session state',
+    async (signInProvider) => {
+      const verifier = {
+        verifyIdToken: vi.fn().mockResolvedValue({ signInProvider, subject: 'same-firebase-user' }),
+      };
+      const dataSource = { transaction: vi.fn() };
+      const sessions = { insert: vi.fn(), update: vi.fn() };
+      const service = new AuthService(
+        verifier,
+        dataSource as unknown as DataSource,
+        sessions as unknown as Repository<UserSessionEntity>,
+        {} as ConfigService<Environment, true>,
+      );
+
+      await expect(service.createSession('id-token')).rejects.toMatchObject({ status: 401 });
+      await expect(
+        service.reauthenticate(
+          { session: { providerSubject: 'same-firebase-user' } } as AuthContext,
+          'id-token',
+        ),
+      ).rejects.toMatchObject({ status: 401 });
+      expect(dataSource.transaction).not.toHaveBeenCalled();
+      expect(sessions.insert).not.toHaveBeenCalled();
+      expect(sessions.update).not.toHaveBeenCalled();
+    },
+  );
+
+  const recipientTypes = [InvitationRecipientType.EMAIL, InvitationRecipientType.PHONE];
+  it.each(recipientTypes)('accepts only email invites (%s)', async (recipientType) => {
     const identity: VerifiedIdentity = {
       provider: 'firebase',
       subject: 'firebase-visitor',
       signInProvider: 'google.com',
       email: 'visitor@example.org',
       emailVerified: true,
-      phone: null,
       displayName: 'Visitor',
       authenticatedAt: now,
       mfaVerified: false,
@@ -61,7 +90,7 @@ describe('AuthService', () => {
       id: 'a210ea96-07cf-47a5-bfa3-09ca42b54687',
       tokenHash: hashToken('valid-invitation-token'),
       role: UserRole.TEACHER,
-      recipientType: InvitationRecipientType.EMAIL,
+      recipientType,
       recipientNormalized: 'visitor@example.org',
       status: InvitationStatus.PENDING,
       createdByUserId: null,
@@ -128,7 +157,18 @@ describe('AuthService', () => {
     } satisfies IdentityTokenVerifier;
     const service = new AuthService(verifier, dataSource, sessions, config);
 
-    const result = await service.createSession('valid-firebase-id-token', 'valid-invitation-token');
+    const resultPromise = service.createSession(
+      'valid-firebase-id-token',
+      'valid-invitation-token',
+    );
+    if (recipientType === InvitationRecipientType.PHONE) {
+      await expect(resultPromise).rejects.toMatchObject({ status: 403 });
+      expect(invitation.status).toBe(InvitationStatus.PENDING);
+      expect(queryBuilder.update).not.toHaveBeenCalled();
+      expect(insertSession).not.toHaveBeenCalled();
+      return;
+    }
+    const result = await resultPromise;
 
     expect(result.user.role).toBe(UserRole.TEACHER);
     expect(queryBuilder.update).toHaveBeenCalledWith(UserSessionEntity);

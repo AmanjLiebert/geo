@@ -48,7 +48,7 @@ npm run job:proof
 npm run dev
 ```
 
-Firebase Google/phone setup and the first-admin invitation procedure are documented in
+Firebase Google sign-in setup and the first-admin invitation procedure are documented in
 [`docs/operations/firebase-auth-setup.md`](docs/operations/firebase-auth-setup.md).
 
 Quality checks:

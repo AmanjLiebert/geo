@@ -14,25 +14,14 @@ import { createOpaqueToken, hashToken, normalizeInvitationRecipient } from './id
 async function createInitialAdminInvitation(): Promise<void> {
   const environment = validateEnvironment(process.env);
   const email = process.env.INITIAL_ADMIN_EMAIL?.trim();
-  const phone = process.env.INITIAL_ADMIN_PHONE?.trim();
-  if ((email ? 1 : 0) + (phone ? 1 : 0) !== 1) {
-    throw new Error('Set exactly one of INITIAL_ADMIN_EMAIL or INITIAL_ADMIN_PHONE.');
+  if (!email) {
+    throw new Error('Set INITIAL_ADMIN_EMAIL to the Google account email.');
   }
 
-  const recipientType = email ? InvitationRecipientType.EMAIL : InvitationRecipientType.PHONE;
-  const recipient = email ?? phone!;
-  const recipientNormalized = normalizeInvitationRecipient(recipientType, recipient);
-  if (
-    recipientType === InvitationRecipientType.EMAIL &&
-    !/^\S+@\S+\.\S+$/.test(recipientNormalized)
-  ) {
+  const recipientType = InvitationRecipientType.EMAIL;
+  const recipientNormalized = normalizeInvitationRecipient(email);
+  if (!/^\S+@\S+\.\S+$/.test(recipientNormalized)) {
     throw new Error('INITIAL_ADMIN_EMAIL is not a valid email address.');
-  }
-  if (
-    recipientType === InvitationRecipientType.PHONE &&
-    !/^\+[1-9]\d{7,14}$/.test(recipientNormalized)
-  ) {
-    throw new Error('INITIAL_ADMIN_PHONE must use E.164 format, for example +9647XXXXXXXXX.');
   }
 
   await appDataSource.initialize();

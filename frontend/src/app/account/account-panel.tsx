@@ -1,39 +1,30 @@
 "use client";
 
 import {
-  ConfirmationResult,
   GoogleAuthProvider,
-  RecaptchaVerifier,
-  signInWithPhoneNumber,
   signInWithPopup,
   signOut as signOutFirebase,
 } from "firebase/auth";
-import { ArrowRight, LogOut, Phone, ShieldCheck } from "lucide-react";
-import { FormEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { ArrowRight, LogOut, ShieldCheck } from "lucide-react";
+import { useState, useSyncExternalStore } from "react";
 import { useAuth } from "@/components/auth-provider";
 import Link from "@/components/safe-link";
-import { exchangeFirebaseToken } from "@/lib/auth-api";
+import { ApiError, exchangeFirebaseToken } from "@/lib/auth-api";
 import { getFirebaseAuth, isFirebaseConfigured } from "@/lib/firebase-auth";
-import { firebaseAuthMessage, isE164PhoneNumber, normalizePhoneNumber } from "@/lib/phone-auth";
+import { firebaseAuthMessage } from "@/lib/firebase-auth-message";
 import styles from "./account.module.css";
 
-type Activity = "idle" | "google" | "phone-send" | "phone-confirm" | "signout";
+type Activity = "idle" | "google" | "signout";
 
 export function AccountPanel() {
   const { user, loading, refresh, signOut } = useAuth();
   const [activity, setActivity] = useState<Activity>("idle");
-  const [phone, setPhone] = useState("");
-  const [code, setCode] = useState("");
-  const [confirmation, setConfirmation] = useState<ConfirmationResult | null>(null);
   const [invitationConsumed, setInvitationConsumed] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const recaptchaRef = useRef<RecaptchaVerifier | null>(null);
   const configured = isFirebaseConfigured();
 
   const hashInvitationToken = useSyncExternalStore(subscribeToHash, readInvitationToken, () => undefined);
   const invitationToken = invitationConsumed ? undefined : hashInvitationToken;
-
-  useEffect(() => () => recaptchaRef.current?.clear(), []);
 
   const completeServerIdentity = async (idToken: string) => {
     await exchangeFirebaseToken(idToken, invitationToken);
@@ -56,48 +47,9 @@ export function AccountPanel() {
       const credential = await signInWithPopup(auth, provider);
       await completeServerIdentity(await credential.user.getIdToken(true));
     } catch (error) {
-      setMessage(firebaseAuthMessage(error));
-    } finally {
-      setActivity("idle");
-    }
-  };
-
-  const sendPhoneCode = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (activity !== "idle" || new FormData(event.currentTarget).get("phone-consent") !== "on") return;
-    setActivity("phone-send");
-    setMessage(null);
-    try {
-      const normalizedPhone = normalizePhoneNumber(phone);
-      if (!isE164PhoneNumber(normalizedPhone)) {
-        setMessage("Enter the phone in international format, such as +9647500000000.");
-        return;
-      }
-      const auth = await getFirebaseAuth();
-      recaptchaRef.current?.clear();
-      const verifier = new RecaptchaVerifier(auth, "account-recaptcha", { size: "normal" });
-      recaptchaRef.current = verifier;
-      setConfirmation(await signInWithPhoneNumber(auth, normalizedPhone, verifier));
-      setMessage("Verification code sent. It may take a moment to arrive.");
-    } catch (error) {
-      recaptchaRef.current?.clear();
-      recaptchaRef.current = null;
-      setMessage(firebaseAuthMessage(error));
-    } finally {
-      setActivity("idle");
-    }
-  };
-
-  const confirmPhoneCode = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!confirmation) return;
-    setActivity("phone-confirm");
-    setMessage(null);
-    try {
-      const credential = await confirmation.confirm(code.trim());
-      await completeServerIdentity(await credential.user.getIdToken(true));
-    } catch (error) {
-      setMessage(firebaseAuthMessage(error));
+      setMessage(invitationToken && error instanceof ApiError && error.status === 403
+        ? "Choose the Google account invited by the administrator, or ask for a new invitation."
+        : firebaseAuthMessage(error));
     } finally {
       setActivity("idle");
     }
@@ -108,8 +60,8 @@ export function AccountPanel() {
     setMessage(null);
     try {
       await signOut();
-    } catch (error) {
-      setMessage(firebaseAuthMessage(error));
+    } catch {
+      setMessage("Could not sign out. Please try again.");
     } finally {
       setActivity("idle");
     }
@@ -151,35 +103,13 @@ export function AccountPanel() {
         <ShieldCheck aria-hidden="true" />
         <div><span>Geo-Kurdistan</span><h1 id="account-heading">Welcome back</h1><p className={styles.subtitle}>Sign in to your account to continue.</p></div>
       </div>
-      {invitationToken && <p className={styles.invitation}><strong>Invitation detected.</strong> Sign in with the exact email or phone that received it.</p>}
+      {invitationToken && <p className={styles.invitation}><strong>Invitation detected.</strong> Choose the Google account with the email address that received the invitation.</p>}
       {!configured ? (
         <p className={styles.message} role="status">Sign-in is currently unavailable. Please try again later. You can still explore the public archive.</p>
       ) : (
-        <>
-          <button className={styles.primaryAction} type="button" onClick={signInWithGoogle} disabled={activity !== "idle"}>
-            <span>G</span>{activity === "google" ? "Verifying…" : "Continue with Google"}<ArrowRight aria-hidden="true" />
-          </button>
-          <div className={styles.divider}><span>or continue with phone</span></div>
-          {!confirmation ? (
-            <form className={styles.form} onSubmit={sendPhoneCode}>
-              <label htmlFor="account-phone">Phone number</label>
-              <div className={styles.inputRow}><Phone aria-hidden="true" /><input id="account-phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="+964 750 000 0000" value={phone} onChange={(event) => setPhone(event.target.value)} required /></div>
-              <label className={styles.phoneConsent}>
-                <input type="checkbox" name="phone-consent" required />
-                <span>I agree to send my number to Google for SMS verification. Google stores it to help prevent spam and abuse across its services.</span>
-              </label>
-              <div id="account-recaptcha" className={styles.recaptcha} />
-              <button className={styles.secondaryAction} type="submit" disabled={activity !== "idle"}>{activity === "phone-send" ? "Sending…" : "Send verification code"}</button>
-            </form>
-          ) : (
-            <form className={styles.form} onSubmit={confirmPhoneCode}>
-              <label htmlFor="account-code">Verification code</label>
-              <input id="account-code" name="verification-code" className={styles.codeInput} inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(event) => setCode(event.target.value)} minLength={6} maxLength={6} required />
-              <button className={styles.secondaryAction} type="submit" disabled={activity !== "idle"}>{activity === "phone-confirm" ? "Verifying…" : "Verify and sign in"}</button>
-              <button className={styles.textAction} type="button" onClick={() => { setConfirmation(null); setCode(""); setMessage(null); }}>Use another number</button>
-            </form>
-          )}
-        </>
+        <button className={styles.primaryAction} type="button" onClick={signInWithGoogle} disabled={activity !== "idle"}>
+          <span aria-hidden="true">G</span>{activity === "google" ? "Verifying…" : "Continue with Google"}<ArrowRight aria-hidden="true" />
+        </button>
       )}
       {message && <p className={styles.message} role="alert">{message}</p>}
       <nav className={styles.privacy} aria-label="Account policies">

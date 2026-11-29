@@ -1,5 +1,4 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { InvitationRecipientType } from './entities/identity-invitation.entity';
 import { VerifiedIdentity } from './identity-token-verifier';
 
 export function createOpaqueToken(): string {
@@ -16,27 +15,17 @@ export function tokenHashMatches(token: string, expectedHash: string): boolean {
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
-export function normalizeInvitationRecipient(type: InvitationRecipientType, value: string): string {
-  const normalized = value.trim().toLowerCase();
-
-  if (type === InvitationRecipientType.PHONE) {
-    return normalized.replace(/[\s()-]/g, '');
-  }
-
-  return normalized;
+export function normalizeInvitationRecipient(email: string): string {
+  return email.trim().toLowerCase();
 }
 
 export function identityMatchesInvitation(
   identity: VerifiedIdentity,
-  type: InvitationRecipientType,
   normalizedRecipient: string,
 ): boolean {
-  if (type === InvitationRecipientType.EMAIL) {
-    return identity.emailVerified && identity.email?.trim().toLowerCase() === normalizedRecipient;
-  }
-
   return (
-    identity.phone !== null &&
-    normalizeInvitationRecipient(type, identity.phone) === normalizedRecipient
+    identity.emailVerified &&
+    identity.email !== null &&
+    normalizeInvitationRecipient(identity.email) === normalizedRecipient
   );
 }

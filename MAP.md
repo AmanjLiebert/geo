@@ -65,7 +65,7 @@ Anonymous/registered visitors                  Teachers and admins
                                                   └── AI ingestion*
 
 External trust and recovery boundaries
-├── Firebase Authentication — Google and verified phone sign-in
+├── Firebase Authentication — Google sign-in
 ├── Encrypted off-server database and media recovery copies
 └── External AI providers* — generation and embeddings
 
@@ -85,7 +85,7 @@ The production database may contain configuration, taxonomy, record types, templ
 | Object storage | Private originals, processed derivatives, research documents | Business authorization without backend checks |
 | Worker | Slow, retryable, idempotent processing | User-facing authorization decisions |
 | Off-server recovery store | Encrypted database backups, WAL/archive data, media recovery copy, retention | Serving as the primary database or only copy of secrets |
-| Firebase Authentication | Login verification, account recovery, Google/phone identity | Application roles, account status, invitations, sessions, and scientific permissions |
+| Firebase Authentication | Login verification, account recovery, Google identity | Application roles, account status, invitations, sessions, and scientific permissions |
 | AI provider | Model inference | Canonical content, access decisions, autonomous publishing |
 
 ## 3. Backend module map

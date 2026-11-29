@@ -59,7 +59,7 @@ your-domain.com {
 }
 ```
 
-Validate the host Caddyfile before reloading. Only Caddy exposes public 80/443. PostgreSQL/PostGIS, ClamAV, Poppler and FFmpeg must already be configured. Keep application, database and scanner ports private. Enable Google/Phone in Firebase and authorize the exact domain. Configure private media-bucket upload CORS for that HTTPS origin.
+Validate the host Caddyfile before reloading. Only Caddy exposes public 80/443. PostgreSQL/PostGIS, ClamAV, Poppler and FFmpeg must already be configured. Keep application, database and scanner ports private. Enable Google sign-in in Firebase and authorize the exact domain. Configure private media-bucket upload CORS for that HTTPS origin.
 
 PM2 production uses API `127.0.0.1:4200` and frontend `127.0.0.1:3200`; local dev remains on 4000/3000. Check `sudo ss -lntp | grep -E ':(4200|3200)\b'` before startup to confirm those ports are unused. Restart only the three Geo-Kurdistan processes through `pm2 restart ecosystem.config.cjs --env production --update-env`, then save. Preserve other Caddy sites and validate with Caddy's existing service environment if it uses DNS-provider credentials. An empty Cloudflare token is a separate configuration issue; changing application ports does not repair it.
 

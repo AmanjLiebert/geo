@@ -18,15 +18,16 @@ export default async function PrivacyPage() {
         <header>
           <h1>Privacy notice</h1>
           <p>Geo-Kurdistan is a public geological archive. You can browse the archive without signing in.</p>
-          <small>Version 1 · <time dateTime="2026-11-29">29 November 2026</time></small>
+          <small>Version 2 · <time dateTime="2026-11-29">29 November 2026</time></small>
         </header>
         <section aria-labelledby="account-data">
           <h2 id="account-data">Account information</h2>
-          <p>When you sign in, Geo-Kurdistan keeps an account identifier and may receive your name, verified email address, or verified phone number, depending on how you sign in. We use this information to recognize your account, keep it secure, and provide account features such as your saved records. If you work in the scientific workspace, the site also records your role and actions on records.</p>
+          <p>When you sign in with Google, Geo-Kurdistan keeps an account identifier and may receive your name and verified email address. We use this information to recognize your account, keep it secure, and provide account features such as your saved records. If you work in the scientific workspace, the site also records your role and actions on records.</p>
+          <p>Older accounts and invitations may still contain contact details from when phone sign-in was available.</p>
         </section>
         <section aria-labelledby="sign-in">
-          <h2 id="sign-in">Google, Firebase, and verification</h2>
-          <p>We use Google Firebase Authentication for Google and phone sign-in. If you choose phone sign-in, your number is sent to Google for verification by SMS. Google stores the number to help prevent spam and abuse across its services. The phone flow can also use Google reCAPTCHA to check for abuse.</p>
+          <h2 id="sign-in">Google sign-in</h2>
+          <p>We use Google Firebase Authentication to verify Google sign-in.</p>
           <p><a href="https://policies.google.com/privacy">Google’s privacy policy</a></p>
         </section>
         <section aria-labelledby="browser-storage">

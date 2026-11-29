@@ -47,7 +47,6 @@ export class FirebaseIdentityTokenVerifier implements IdentityTokenVerifier, OnM
       signInProvider,
       email: typeof decoded.email === 'string' ? decoded.email : null,
       emailVerified: decoded.email_verified === true,
-      phone: typeof decoded.phone_number === 'string' ? decoded.phone_number : null,
       displayName: typeof decoded.name === 'string' ? decoded.name : null,
       authenticatedAt: new Date(decoded.auth_time * 1_000),
       mfaVerified: typeof secondFactor === 'string' && secondFactor.length > 0,

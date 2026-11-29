@@ -6,7 +6,6 @@ export interface VerifiedIdentity {
   signInProvider: string | null;
   email: string | null;
   emailVerified: boolean;
-  phone: string | null;
   displayName: string | null;
   authenticatedAt: Date;
   mfaVerified: boolean;

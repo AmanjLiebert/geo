@@ -93,7 +93,6 @@ function UsersDashboardContent() {
 
   // Create form state
   const [isFormOpen, setIsFormOpen] = useState(false);
-  const [recipientType, setRecipientType] = useState<"email" | "phone">("email");
   const [recipient, setRecipient] = useState("");
   const [role, setRole] = useState<"teacher" | "admin">("teacher");
   const [formSubmitting, setFormSubmitting] = useState(false);
@@ -246,7 +245,7 @@ function UsersDashboardContent() {
           ...(csrf ? { "X-CSRF-Token": csrf } : {}),
         },
         body: JSON.stringify({
-          recipientType,
+          recipientType: "email",
           recipient: recipient.trim(),
           role,
         }),
@@ -423,38 +422,17 @@ function UsersDashboardContent() {
               </div>
 
               <div className={styles.fieldGroup}>
-                <label htmlFor="invite-recipient-type" className={styles.fieldLabel}>
-                  Sign-in method
-                </label>
-                <select
-                  id="invite-recipient-type"
-                  name="recipientType"
-                  className={styles.selectInput}
-                  value={recipientType}
-                  onChange={(e) => {
-                    setRecipientType(e.target.value as "email" | "phone");
-                    setRecipient("");
-                  }}
-                >
-                  <option value="email">Email address</option>
-                  <option value="phone">Phone number with country code</option>
-                </select>
-              </div>
-
-              <div className={styles.fieldGroup}>
                 <label htmlFor="invite-recipient" className={styles.fieldLabel}>
-                  {recipientType === "email" ? "Recipient email" : "Recipient phone number"}
+                  Recipient’s Google account email
                 </label>
                 <input
                   id="invite-recipient"
                   name="recipient"
                   autoComplete="off"
                   spellCheck={false}
-                  type={recipientType === "email" ? "email" : "tel"}
+                  type="email"
                   required
-                  placeholder={
-                    recipientType === "email" ? "colleague@example.org" : "+9647501234567"
-                  }
+                  placeholder="colleague@example.org"
                   className={styles.textInput}
                   value={recipient}
                   onChange={(e) => setRecipient(e.target.value)}
