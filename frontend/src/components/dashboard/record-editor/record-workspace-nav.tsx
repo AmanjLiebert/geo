@@ -81,9 +81,10 @@ export function RecordWorkspaceNav({
     const current = tabs.findIndex((tab) => tab === event.target);
     if (current < 0) return;
     let next: number;
+    const rtl = getComputedStyle(event.currentTarget).direction === "rtl";
     switch (event.key) {
-      case "ArrowDown": next = (current + 1) % tabs.length; break;
-      case "ArrowUp": next = (current + tabs.length - 1) % tabs.length; break;
+      case "ArrowRight": next = (current + (rtl ? tabs.length - 1 : 1)) % tabs.length; break;
+      case "ArrowLeft": next = (current + (rtl ? 1 : tabs.length - 1)) % tabs.length; break;
       case "Home": next = 0; break;
       case "End": next = tabs.length - 1; break;
       default: return;
@@ -95,17 +96,15 @@ export function RecordWorkspaceNav({
 
   return (
     <nav className={styles.workspaceNav} aria-label="Record sections">
-      <p className={styles.workspaceNavLabel}>Record workspace</p>
       <div
         className={styles.workspaceNavList}
         role="tablist"
-        aria-orientation="vertical"
         onKeyDown={moveTabFocus}
         onBlur={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget)) setKeyboardTab(null);
         }}
       >
-        {sections.map((section, index) => {
+        {sections.map((section) => {
           const Icon = icons[section.id];
           const selected = activeSection === section.id;
           return (
@@ -124,9 +123,6 @@ export function RecordWorkspaceNav({
               }
               onClick={() => onSelect(section.id)}
             >
-              <span className={styles.workspaceNavNumber}>
-                {String(index + 1).padStart(2, "0")}
-              </span>
               <Icon className={styles.workspaceNavIcon} aria-hidden="true" />
               <span className={styles.workspaceNavCopy}>
                 <strong>{section.label}</strong>

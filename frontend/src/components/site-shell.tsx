@@ -3,7 +3,6 @@ import Link from "@/components/safe-link";
 import { ArrowRight, Compass, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { NeoBadge } from "./neo-badge";
-import { HomePreviewNotice } from "./home-preview-notice";
 import { PrimaryNavigation } from "./primary-navigation";
 import { NavbarSearch } from "./navbar-search";
 import { MobileNavigation } from "./mobile-navigation";
@@ -23,7 +22,6 @@ export function SiteHeader() {
   return (
     <>
       <a className="skip-link public-skip-link" href="#main-content">Skip to main content</a>
-      <HomePreviewNotice />
       <ScrollAwareHeader>
       <div className="brutal-nav-wrap">
         <div className="brutal-nav">
@@ -51,8 +49,8 @@ export function SiteFooter() {
         <div className="brutal-footer-grid">
           <section className="brutal-footer-brand-panel" aria-label="About Geo-Kurdistan">
             <BrutalBrand light />
-            <p>A public place to explore published geological records and research from the Kurdistan Region.</p>
-            <NeoBadge className="brutal-footer-badge" variant="clay">Geological archive</NeoBadge>
+            <p>Explore published geological records from the Kurdistan Region.</p>
+            <NeoBadge className="brutal-footer-badge">Geological archive</NeoBadge>
           </section>
 
           <nav className="brutal-footer-directory" aria-label="Footer navigation">
@@ -62,9 +60,10 @@ export function SiteFooter() {
               <Link href="/search">Search archive</Link>
             </section>
             <section>
-              <h2>Places</h2>
-              <Link href="/#places">Map preview</Link>
-              <Link href="/field">About field notes</Link>
+              <h2>In development</h2>
+              <Link href="/maps">Geological map</Link>
+              <Link href="/field">Field notes</Link>
+              <Link href="/shop">Study shop</Link>
             </section>
             <section>
               <h2>Resources</h2>

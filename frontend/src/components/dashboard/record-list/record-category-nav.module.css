@@ -164,16 +164,17 @@
 }
 
 .categoryVisual {
-  width: 54px;
-  height: 54px;
+  width: var(--record-category-visual-size, 54px);
+  height: var(--record-category-visual-size, 54px);
   flex: none;
   display: grid;
   place-items: center;
   position: relative;
   overflow: hidden;
   border: 2px solid var(--carbon);
-  border-radius: 50%;
+  border-radius: var(--record-category-visual-radius, 50%);
   background: var(--fossil);
+  color: var(--carbon);
 }
 
 .categoryVisual svg {

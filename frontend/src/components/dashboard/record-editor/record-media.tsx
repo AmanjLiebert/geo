@@ -27,6 +27,7 @@ import {
   type OnlineMediaPage,
   type RecordMediaAttachment,
 } from "@/lib/record-extras-api";
+import { EditorFeedback } from "../editor-feedback";
 import styles from "./record-editor.module.css";
 
 const ACCEPTED_TYPES = [
@@ -75,6 +76,8 @@ export function RecordMedia({
   const [settingPrimaryId, setSettingPrimaryId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [uploadMessage, setUploadMessage] = useState<string | null>(null);
 
   // Inline editing state
   const [editingAssetId, setEditingAssetId] = useState<string | null>(null);
@@ -142,7 +145,8 @@ export function RecordMedia({
   }, [view]);
 
   function chooseFile(selected: File | null) {
-    setError(null);
+    setUploadMessage(null);
+    setUploadError(null);
     if (selectedPreviewUrlRef.current) {
       URL.revokeObjectURL(selectedPreviewUrlRef.current);
       selectedPreviewUrlRef.current = null;
@@ -151,7 +155,7 @@ export function RecordMedia({
       setFile(null);
       setSelectedPreviewUrl(null);
       setIsPrimary(false);
-      setError("Choose a JPEG, PNG, WebP, PDF, MP4, or WebM file.");
+      setUploadError("Choose a JPEG, PNG, WebP, PDF, MP4, or WebM file.");
       if (fileInputRef.current) fileInputRef.current.value = "";
       return;
     }
@@ -163,7 +167,7 @@ export function RecordMedia({
       setFile(null);
       setSelectedPreviewUrl(null);
       setIsPrimary(false);
-      setError("Add the record's main image before adding documents or video.");
+      setUploadError("Add the record's main image before adding documents or video.");
       if (fileInputRef.current) fileInputRef.current.value = "";
       return;
     }
@@ -189,14 +193,14 @@ export function RecordMedia({
 
   async function upload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError(null);
-    setMessage(null);
+    setUploadError(null);
+    setUploadMessage(null);
     if (!file || !ACCEPTED_TYPES.includes(file.type)) {
-      setError("Choose a JPEG, PNG, WebP, PDF, MP4, or WebM file.");
+      setUploadError("Choose a JPEG, PNG, WebP, PDF, MP4, or WebM file.");
       return;
     }
     if (!rights.trim() || !description.trim()) {
-      setError("Describe the file and why Geo-Kurdistan may use it.");
+      setUploadError("Describe the file and why Geo-Kurdistan may use it.");
       return;
     }
     setUploading(true);
@@ -224,11 +228,11 @@ export function RecordMedia({
       setDescription("");
       setIsPrimary(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
-      setMessage(
+      setUploadMessage(
         "File received. It will be available to view after processing and approval.",
       );
     } catch (cause) {
-      setError(
+      setUploadError(
         cause instanceof DashboardApiError
           ? cause.message
           : "The file could not be uploaded.",
@@ -404,16 +408,8 @@ export function RecordMedia({
         </p>
       </div>
 
-      {error && (
-        <p className={styles.bannerError} role="alert">
-          {error}
-        </p>
-      )}
-      {message && (
-        <p className={styles.bannerSuccess} role="status">
-          {message}
-        </p>
-      )}
+      {error && <EditorFeedback tone="error">{error}</EditorFeedback>}
+      {message && <EditorFeedback tone="success">{message}</EditorFeedback>}
 
       <div className={styles.mediaCollectionHeader}>
         <div>
@@ -968,9 +964,12 @@ export function RecordMedia({
                   : "Add main image"}
             </button>
           </div>
+          {uploadError && <EditorFeedback tone="error">{uploadError}</EditorFeedback>}
         </form>
         </details>
       )}
+
+      {uploadMessage && <EditorFeedback tone="success">{uploadMessage}</EditorFeedback>}
 
       {view && (
         <div

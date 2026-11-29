@@ -22,6 +22,7 @@ import {
   parseOptionalPublicationYear,
   type SourceType,
 } from "./record-evidence-utils";
+import { EditorFeedback } from "../editor-feedback";
 import styles from "./record-editor.module.css";
 
 type SourceMode = "new" | "saved";
@@ -60,6 +61,7 @@ export function RecordEvidence({
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [collectionError, setCollectionError] = useState<string | null>(null);
 
   const sourceConfig = getSourceTypeConfig(sourceType);
   const selectedReference = references.find((item) => item.id === referenceId);
@@ -75,7 +77,7 @@ export function RecordEvidence({
         }
       })
       .catch(() => {
-        if (active) setError("Source information could not be loaded.");
+        if (active) setCollectionError("Source information could not be loaded.");
       });
     return () => {
       active = false;
@@ -114,6 +116,7 @@ export function RecordEvidence({
   }
 
   async function editSource(referenceIdToEdit: string) {
+    setCollectionError(null);
     clearFeedback();
     setBusy(true);
     try {
@@ -130,7 +133,7 @@ export function RecordEvidence({
       setSourcePages(source.pagesOrFigure ?? "");
       setSourceRights(source.rightsStatement ?? "");
     } catch (cause) {
-      setError(
+      setCollectionError(
         cause instanceof DashboardApiError
           ? cause.message
           : "The source could not be opened.",
@@ -341,16 +344,7 @@ export function RecordEvidence({
         </p>
       </div>
 
-      {error && (
-        <p className={styles.bannerError} role="alert">
-          {error}
-        </p>
-      )}
-      {message && (
-        <p className={styles.bannerSuccess} role="status">
-          {message}
-        </p>
-      )}
+      {collectionError && <EditorFeedback tone="error">{collectionError}</EditorFeedback>}
 
       <div className={styles.sourceCollectionHeader}>
         <div>
@@ -624,6 +618,8 @@ export function RecordEvidence({
                       : "Save and connect source"}
                 </button>
               </div>
+              {error && <EditorFeedback tone="error">{error}</EditorFeedback>}
+              {message && <EditorFeedback tone="success">{message}</EditorFeedback>}
             </form>
           ) : (
             <form className={styles.sourceForm} onSubmit={attachSaved}>
@@ -710,6 +706,8 @@ export function RecordEvidence({
                   {busy ? "Connecting…" : "Connect selected source"}
                 </button>
               </div>
+              {error && <EditorFeedback tone="error">{error}</EditorFeedback>}
+              {message && <EditorFeedback tone="success">{message}</EditorFeedback>}
             </form>
           )}
         </>

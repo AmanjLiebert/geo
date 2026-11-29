@@ -27,7 +27,8 @@ import {
   type StructureCategory,
   type UpdateRecordPayload,
 } from "@/lib/dashboard-api";
-import { RecordStructureSelector } from "./record-structure-selector";
+import { RecordCreationProgress, RecordStructureSelector } from "./record-structure-selector";
+import { EditorFeedback } from "../editor-feedback";
 import { RecordTemplateForm } from "./record-template-form";
 import { RecordEnglishDetails } from "./record-english-details";
 import { RecordRelationships } from "./record-relationships";
@@ -124,6 +125,7 @@ export function RecordEditor({ mode, recordId, returnTo, initialCategoryId, init
 
   const [isDirty, setIsDirty] = useState(false);
   const [englishDetailsDirty, setEnglishDetailsDirty] = useState(false);
+  const [reviewNotice, setReviewNotice] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
   const [unavailableSelection, setUnavailableSelection] = useState(false);
   const [sectionCounts, setSectionCounts] = useState<
@@ -487,21 +489,22 @@ export function RecordEditor({ mode, recordId, returnTo, initialCategoryId, init
   }, [activeTemplate, recordDetail, sectionCounts]);
 
   return (
-    <div className={styles.container}>
+    <div className={styles.editorWorkspace} data-dashboard-editor>
       {/* Page Header */}
       <header className={styles.header}>
-        <Link href={recordsHref} className={styles.backLink} onClick={confirmLeavingRecord}>
+        <Link href={recordsHref} className={mode === "create" ? styles.setupBack : styles.backLink} onClick={confirmLeavingRecord}>
           <ArrowLeft size={16} aria-hidden="true" /> Records
         </Link>
-        <div className={styles.titleRow}>
-          <div className={styles.titleMark} aria-hidden="true">
-            <FileText />
-          </div>
+        <div className={styles.headerMain}>
+          <div className={styles.titleRow}>
+            <div className={styles.titleMark} aria-hidden="true">
+              <FileText />
+            </div>
           <h1 className={styles.title}>{recordTitle}</h1>
           {recordDetail && (
             <span
               className={styles.badge}
-              aria-label={`Record status: ${recordDetail.status}`}
+              data-record-status={recordDetail.status}
             >
               {recordDetail.status === "unclassified_draft"
                 ? "Unclassified Draft"
@@ -511,42 +514,29 @@ export function RecordEditor({ mode, recordId, returnTo, initialCategoryId, init
                     ? "Published"
                     : recordDetail.status === "archived"
                       ? "Archived"
-                      : "In Review"}
+                    : "In review"}
             </span>
           )}
         </div>
-        <p className={styles.subtitle}>
-          {mode === "create"
-            ? "Choose where this record belongs, then save its scientific fields as a draft."
-            : "Build the record one section at a time. Changes stay private until the record is reviewed and published."}
-        </p>
         {mode === "edit" && !loading && !error && recordDetail && selectedCat && selectedRt && (
-          <div>
-            <Link className={styles.button}
+            <Link className={styles.buttonSecondary}
               href={buildNewRecordHref(returnTo, { categoryId: selectedCat.id, recordTypeId: selectedRt.id })}
               onClick={confirmLeavingRecord}
             >Add another record</Link>
-          </div>
         )}
+        </div>
       </header>
 
       {/* Category archived alert */}
       {!loading && !error && isCategoryArchived && (
-        <div className={styles.bannerError} role="alert">
-          <AlertTriangle className={styles.bannerIcon} aria-hidden="true" />
-          <div className={styles.bannerContent}>
-            <span className={styles.bannerTitle}>Category is archived</span>
-            <p className={styles.bannerText}>
-              The scientific category for this record has been archived. Restore
-              the category in category management to edit or publish this draft.
-            </p>
-            <div style={{ marginTop: "12px" }}>
-              <Link href={recordsHref} className={styles.button}>
-                Return to records list
-              </Link>
-            </div>
-          </div>
-        </div>
+        <EditorFeedback tone="warning">
+          <p>Restore this record’s archived category before editing or publishing it.</p>
+          <Link href="/dashboard/categories">Manage categories</Link>
+        </EditorFeedback>
+      )}
+
+      {!loading && !error && !showWorkspace && recordDetail?.status === "archived" && (
+        <EditorFeedback>This archived record is read-only.</EditorFeedback>
       )}
 
       {/* Loading state */}
@@ -600,6 +590,9 @@ export function RecordEditor({ mode, recordId, returnTo, initialCategoryId, init
                 </span>
                 <p className={styles.bannerText}>{error.message}</p>
                 <div style={{ marginTop: "12px" }}>
+                  <button type="button" className={styles.button} onClick={() => setReloadKey((value) => value + 1)}>
+                    Retry
+                  </button>
                   <Link href={recordsHref} className={styles.button}>
                     Return to records list
                   </Link>
@@ -629,38 +622,6 @@ export function RecordEditor({ mode, recordId, returnTo, initialCategoryId, init
         </div>
       )}
 
-      {/* Non-editable record state for published, archived, or in-review records */}
-      {!loading && !error && isNonEditable && recordDetail && (
-        <>
-          <div className={styles.bannerError} role="status">
-            <ShieldAlert className={styles.bannerIcon} aria-hidden="true" />
-            <div className={styles.bannerContent}>
-              <span className={styles.bannerTitle}>
-                {recordDetail.status === "published"
-                  ? "This scientific record is published"
-                  : recordDetail.status === "archived"
-                    ? "This scientific record is archived"
-                    : "This scientific record is in review"}
-              </span>
-              <p className={styles.bannerText}>
-                {recordDetail.status === "published"
-                  ? "To correct this record, choose Edit published record below. It will be hidden from visitors until you publish it again."
-                  : recordDetail.status === "archived"
-                    ? "Archived records are preserved in read-only state."
-                    : "The draft is locked while its publication decision is pending."}
-              </p>
-              {recordDetail.status === "archived" && (
-                <div style={{ marginTop: "12px" }}>
-                  <Link href={recordsHref} className={styles.button}>
-                    Return to records list
-                  </Link>
-                </div>
-              )}
-            </div>
-          </div>
-        </>
-      )}
-
       {/* Step 1 & 2: Guided Structure Selection (Create mode or Unclassified draft) */}
       {!loading && !error && !isReadOnly && step === "structure" && (
         <>
@@ -683,6 +644,8 @@ export function RecordEditor({ mode, recordId, returnTo, initialCategoryId, init
         mode === "create" &&
         step === "fields" &&
         activeTemplate && (
+          <>
+          <RecordCreationProgress current={2} />
           <RecordTemplateForm
             template={activeTemplate}
             categoryName={categoryName}
@@ -705,6 +668,7 @@ export function RecordEditor({ mode, recordId, returnTo, initialCategoryId, init
             onCancel={handleCancel}
             onDirtyChange={setIsDirty}
           />
+          </>
         )}
 
       {showWorkspace && (
@@ -713,8 +677,6 @@ export function RecordEditor({ mode, recordId, returnTo, initialCategoryId, init
             className={styles.workspaceContext}
             aria-label="Record classification"
           >
-            <div>
-              <span className={styles.workspaceEyebrow}>Classification</span>
               <div className={styles.workspaceClassification}>
                 <strong>{categoryName}</strong>
                 {subcategoryName && (
@@ -726,7 +688,6 @@ export function RecordEditor({ mode, recordId, returnTo, initialCategoryId, init
                 <ChevronRight size={14} aria-hidden="true" />
                 <span>{recordTypeName}</span>
               </div>
-            </div>
             {!isReadOnly &&
               canChangeClassification(mode, recordDetail.status) && (
                 <button
@@ -758,6 +719,18 @@ export function RecordEditor({ mode, recordId, returnTo, initialCategoryId, init
                   className={styles.workspacePanel}
                 >
                   <div className={styles.stageStack}>
+                    {isNonEditable && (
+                      <EditorFeedback>
+                        {recordDetail.status === "in_review"
+                          ? "Editing is paused while this record is in review."
+                          : recordDetail.status === "published"
+                            ? "To make a correction, open Review and choose Edit published record."
+                            : "This archived record is read-only."}
+                      </EditorFeedback>
+                    )}
+                    {reviewNotice && recordDetail.status === "draft" && (
+                      <EditorFeedback tone="success">{reviewNotice}</EditorFeedback>
+                    )}
                     {recentlyCreated && recordDetail.status === "draft" && !recordDetail.translations.some((item) => item.locale === "en" && item.title.trim()) && (
                       <div className={styles.draftNextStep}>
                         <p role="status"><strong>Draft saved.</strong> Next, add a title and description so you can identify this record later.</p>
@@ -869,8 +842,26 @@ export function RecordEditor({ mode, recordId, returnTo, initialCategoryId, init
                     <RecordReviewPanel
                       recordId={recordDetail.id}
                       status={recordDetail.status}
-                      onRecordChanged={() => setReloadKey((value) => value + 1)}
-                      onSelectSection={setActiveWorkspaceSection}
+                      feedback={reviewNotice}
+                      blocked={isDirty || englishDetailsDirty}
+                      onRecordChanged={(updated, message, editPublished) => {
+                        setRecordDetail(updated);
+                        setReviewNotice(message);
+                        if (editPublished) {
+                          setActiveWorkspaceSection("record");
+                          requestAnimationFrame(() => document.getElementById("record-details-title")?.focus());
+                        }
+                      }}
+                      onSelectSection={(section) => {
+                        setActiveWorkspaceSection(section);
+                        requestAnimationFrame(() => {
+                          const heading = document.querySelector<HTMLElement>(`#record-panel-${section} h2`);
+                          if (heading) {
+                            heading.tabIndex = -1;
+                            heading.focus();
+                          }
+                        });
+                      }}
                     />
                   </div>
                 )}

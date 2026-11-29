@@ -14,8 +14,8 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
   const filtered = Object.values(filters).some(Boolean);
   const data = filtered ? await searchPublicArchive(filters) : { results: [], recordsUnavailable: false };
 
-  return <main id="main-content" tabIndex={-1}>
-    <PageIntro eyebrow="Global discovery" title="Search the geological archive" description="Find published records or research showcase entries. Refine by region, geological age or formation." />
+  return <main id="main-content" className="visitor-search" tabIndex={-1}>
+    <PageIntro eyebrow="Global discovery" title="Search the geological archive" description="Find published records by title, category or keyword. Research examples are available through the content type filter." />
     <SearchBrowser filters={filters} {...data} />
   </main>;
 }

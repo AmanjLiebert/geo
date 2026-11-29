@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  getPublicRecordBySlug,
   listPublicCategories,
+  listPublicRecordPage,
   listPublicRecords,
   publicScientificValidators,
 } from "./public-scientific-api";
@@ -162,5 +164,42 @@ describe("public scientific API", () => {
 
     expect((await listPublicCategories()).at(-1)).toEqual(laterCategory);
     expect(String(fetchMock.mock.calls[1]?.[0])).toContain("offset=100");
+  });
+
+  it("keeps collection pagination and exact scope and type on an older public API", async () => {
+    const similarType = { ...record, slug: "another-record", recordType: "Rock specimen notes" };
+    const child = { ...record, slug: "child-record", category: { slug: "child", name: "Child" } };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(Response.json({ detail: "property include should not exist, property scope should not exist" }, { status: 400 }))
+      .mockResolvedValueOnce(Response.json({ items: [record, similarType, child], total: 3, limit: 100, offset: 0 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(listPublicRecordPage("rocks", { limit: 1, offset: 0, query: "granite", type: "Rock specimen", direct: true, includeTypes: true }))
+      .resolves.toEqual({ items: [record], total: 1, limit: 1, offset: 0, recordTypes: ["Rock specimen", "Rock specimen notes"] });
+    expect(String(fetchMock.mock.calls[1]?.[0])).not.toMatch(/[?&](include|scope|q|type)=/);
+  });
+
+  it("opens a legacy slug link through the published list and public UUID", async () => {
+    const detail = { ...record, description: null, fields: [], locations: [], references: [], media: [], relatedRecords: [] };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(Response.json({ detail: "Validation failed (uuid is expected)" }, { status: 400 }))
+      .mockResolvedValueOnce(Response.json({ items: [record], total: 1, limit: 100, offset: 0 }))
+      .mockResolvedValueOnce(Response.json(detail));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(getPublicRecordBySlug("rocks", record.slug)).resolves.toEqual(detail);
+    expect(String(fetchMock.mock.calls[2]?.[0])).toContain(`/records/${record.publicId}?`);
+  });
+
+  it("falls back for a rejected keyword but preserves unrelated HTTP errors", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(Response.json({ detail: "property q should not exist" }, { status: 400 }))
+      .mockResolvedValueOnce(Response.json({ items: [record], total: 1, limit: 100, offset: 0 }))
+      .mockResolvedValueOnce(Response.json({ detail: "Invalid locale" }, { status: 400 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(listPublicRecords(undefined, { query: "granite", maximum: 1 })).resolves.toEqual([record]);
+    await expect(listPublicRecordPage("rocks", { limit: 1, offset: 0 })).rejects.toMatchObject({ status: 400 });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 });

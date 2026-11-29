@@ -3,6 +3,7 @@
 import Link from "@/components/safe-link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useRef, useState } from "react";
+import { ArrowLeft, Save } from "lucide-react";
 import {
   createManagedCategory,
   getDashboardCategoryImageId,
@@ -13,6 +14,8 @@ import {
 import { DashboardApiError } from "@/lib/dashboard-api";
 import { CategoryImageInput } from "./category-image-input";
 import { ConfirmationDialog } from "../confirmation-dialog";
+import { EditorFeedback } from "../editor-feedback";
+import controls from "../editor-controls.module.css";
 import { useUnsavedChanges } from "../use-unsaved-changes";
 import styles from "./category-management.module.css";
 
@@ -43,8 +46,8 @@ export function CategoryEditor({
     category ? getDashboardCategoryImageId(category) : null,
   );
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
+  const [feedback, setFeedback] = useState<{ tone: "success" | "warning" | "error"; text: string } | null>(null);
+  const [createdId, setCreatedId] = useState<string | null>(null);
   const [publicationRequested, setPublicationRequested] = useState(false);
   const existingImageId = savedImageId;
   const formRef = useRef<HTMLFormElement>(null);
@@ -55,14 +58,17 @@ export function CategoryEditor({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || createdId) return;
     const publishAfterSave = mode === "edit" && publishIntent.current;
     setBusy(true);
-    setError("");
-    setMessage("");
+    setFeedback(null);
     try {
+      if ([title, summary, description].some((value) => value.trim().length < 2)) {
+        setFeedback({ tone: "error", text: "Enter at least two characters in the title, summary, and description." });
+        return;
+      }
       if (image && !rights.trim()) {
-        setError("Add the image credit and rights before saving.");
+        setFeedback({ tone: "error", text: "Add the image credit and rights before saving." });
         return;
       }
       const uploadedId = image
@@ -80,7 +86,9 @@ export function CategoryEditor({
         setSavedSnapshot(snapshot);
         setImage(null);
         setRights("");
-        router.push(`/dashboard/categories#category-${encodeURIComponent(parentId || id)}`);
+        setSavedImageId(uploadedId ?? null);
+        setCreatedId(id);
+        setFeedback({ tone: "success", text: parentId ? "Subcategory draft created." : "Category draft created." });
         return;
       }
 
@@ -99,25 +107,29 @@ export function CategoryEditor({
       setRights("");
       setRemoveImage(false);
       if (result.state === "published") {
-        setMessage("Changes saved and published. They are now live on the public website.");
+        setFeedback({ tone: "success", text: "Category published. Visitors can see these changes." });
       } else if (result.state === "draft_saved") {
-        setMessage("Draft saved. These changes are not live on the public website.");
+        setFeedback({ tone: "success", text: "Draft saved." });
       } else if (
         result.cause instanceof DashboardApiError &&
         result.cause.kind === "forbidden"
       ) {
-        setError("Your draft is safe, but you do not have access to publish these changes.");
+        setFeedback({ tone: "warning", text: "Draft saved. You do not have access to publish these changes." });
       } else if (
         result.cause instanceof DashboardApiError &&
         result.cause.kind === "validation"
       ) {
-        setError("Your draft is safe, but it is not live yet. Complete the publication requirements and try again.");
+        setFeedback({ tone: "warning", text: "Draft saved. Complete the publication requirements and try again." });
       } else {
-        setError("Your draft is safe, but it could not be made live. Try publishing again.");
+        setFeedback({ tone: "warning", text: "Draft saved. Publication failed. Try publishing again." });
       }
       router.refresh();
-    } catch {
-      setError("Changes could not be saved. Check the details and try again.");
+    } catch (cause) {
+      setFeedback({ tone: "error", text: cause instanceof DashboardApiError
+        ? cause.status === 404 && parentId
+          ? "The parent category is no longer available. Return to Categories to choose another."
+          : cause.message
+        : "Changes could not be saved. Try again." });
     } finally {
       setBusy(false);
     }
@@ -134,9 +146,9 @@ export function CategoryEditor({
   }
 
   return (
-    <div className={styles.workspace}>
-      <Link href="/dashboard/categories" className={styles.backLink}>
-        ← Back to categories
+    <div className={styles.workspace} data-dashboard-editor>
+      <Link href="/dashboard/categories" className={controls.quiet}>
+        <ArrowLeft aria-hidden="true" /> Categories
       </Link>
       <header className={styles.workspaceHeader}>
         <h1>{mode === "create" ? (parent ? "Add subcategory" : "Add category") : `Edit ${category?.name ?? "category"}`}</h1>
@@ -146,70 +158,78 @@ export function CategoryEditor({
             : "Save a private draft, or explicitly publish when the category is ready for visitors."}
         </p>
       </header>
-      <section className={styles.panel}>
-        {error && <p className={styles.error} role="alert">{error}</p>}
-        {message && <p className={styles.success} role="status">{message}</p>}
+      <section className={styles.categoryPanel}>
         <form ref={formRef} className={styles.form} onSubmit={(event) => void submit(event)}>
-          {mode === "create" && (
-            <label>
-              Place under
-              <select value={parentId} disabled={Boolean(parent)} onChange={(event) => setParentId(event.target.value)}>
-                <option value="">Top-level category</option>
-                {roots
-                  .filter((item) => item.status === "active")
-                  .map((item) => (
-                    <option key={item.id} value={item.id}>{item.name}</option>
-                  ))}
-              </select>
-            </label>
-          )}
-          <label>
-            Title
-            <input required minLength={2} maxLength={160} value={title} onChange={(event) => setTitle(event.target.value)} />
-          </label>
-          <label>
-            Summary
-            <input required minLength={2} maxLength={500} value={summary} onChange={(event) => setSummary(event.target.value)} />
-          </label>
-          <label>
-            Description
-            <textarea required minLength={2} maxLength={4000} rows={7} value={description} onChange={(event) => setDescription(event.target.value)} />
-          </label>
-          {mode === "edit" && (
-            <div className={styles.formGrid}>
-              <div />
+          <fieldset className={styles.categoryFields} disabled={busy || Boolean(createdId)}>
+            {mode === "create" && (
               <label>
-                Display order
-                <input required type="number" min={0} max={100000} step={1} value={position} onChange={(event) => setPosition(Number(event.target.value))} />
+                Place under
+                <select name="parentId" value={parentId} disabled={Boolean(parent)} onChange={(event) => setParentId(event.target.value)}>
+                  <option value="">Top-level category</option>
+                  {roots
+                    .filter((item) => item.status === "active")
+                    .map((item) => (
+                      <option key={item.id} value={item.id}>{item.name}</option>
+                    ))}
+                </select>
               </label>
-            </div>
-          )}
-          <CategoryImageInput
-            existingMediaAssetId={existingImageId}
-            file={image}
-            onFileChange={setImage}
-            rights={rights}
-            onRightsChange={setRights}
-            removeExisting={removeImage}
-            onRemoveExistingChange={setRemoveImage}
-          />
-          <div className={styles.formActions}>
-            <button type="submit" className={styles.primaryButton} disabled={busy}>
-              {busy ? "Saving…" : "Save draft"}
-            </button>
-            {mode === "edit" && (
-              <button
-                type="button"
-                className={styles.secondaryButton}
-                disabled={busy}
-                onClick={() => {
-                  if (formRef.current?.reportValidity()) setPublicationRequested(true);
-                }}
-              >
-                Save and publish
-              </button>
             )}
-            <Link href="/dashboard/categories" className={styles.cancelButton}>Cancel</Link>
+            <label>
+              Title
+              <input name="title" required minLength={2} maxLength={160} value={title} onChange={(event) => setTitle(event.target.value)} />
+            </label>
+            <label>
+              Summary
+              <input name="summary" required minLength={2} maxLength={500} value={summary} onChange={(event) => setSummary(event.target.value)} />
+            </label>
+            <label>
+              Description
+              <textarea name="description" required minLength={2} maxLength={4000} rows={3} value={description} onChange={(event) => setDescription(event.target.value)} />
+            </label>
+            {mode === "edit" && (
+                <label className={styles.displayOrder}>
+                  Display order
+                  <input name="position" required type="number" min={0} max={100000} step={1} value={position} onChange={(event) => setPosition(Number(event.target.value))} />
+                </label>
+            )}
+            <details className={styles.categoryImageSection} inert={busy || Boolean(createdId)}>
+              <summary>Category image {existingImageId ? "(added)" : "(optional for draft)"}</summary>
+              <CategoryImageInput
+                existingMediaAssetId={existingImageId}
+                file={image}
+                onFileChange={setImage}
+                rights={rights}
+                onRightsChange={setRights}
+                removeExisting={removeImage}
+                onRemoveExistingChange={setRemoveImage}
+              />
+            </details>
+          </fieldset>
+          <div className={controls.footer}>
+            <div className={controls.actions}>
+              {createdId ? <>
+                <Link href={`/dashboard/categories/edit?categoryId=${encodeURIComponent(createdId)}`} className={controls.primary}>Continue editing</Link>
+                <Link href={`/dashboard/categories#category-${encodeURIComponent(parentId || createdId)}`} className={controls.button}>Back to categories</Link>
+              </> : <>
+              <button type="submit" className={controls.primary} disabled={busy}>
+                <Save aria-hidden="true" /> {busy ? "Saving…" : "Save draft"}
+              </button>
+              {mode === "edit" && (
+                <button
+                  type="button"
+                  className={controls.button}
+                  disabled={busy}
+                  onClick={() => {
+                    if (formRef.current?.reportValidity()) setPublicationRequested(true);
+                  }}
+                >
+                  Save and publish
+                </button>
+              )}
+              <Link href="/dashboard/categories" className={controls.button}>Cancel</Link>
+              </>}
+          </div>
+          {feedback && <EditorFeedback tone={feedback.tone}>{feedback.text}</EditorFeedback>}
           </div>
         </form>
       </section>

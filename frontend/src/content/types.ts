@@ -14,6 +14,7 @@ export interface GeologicalCategory {
   eyebrow: string;
   description: string;
   recordCount: number;
+  recordsAllowed?: boolean;
   image: MediaAsset;
   overview: string;
   facts: Array<{ label: string; value: string }>;
@@ -113,7 +114,7 @@ export interface RelatedRecordItem {
 
 export type RecordDetailSection =
   | { kind: "prose"; title: string; body: string[] }
-  | { kind: "facts"; title: string; items: Array<{ label: string; value: string }> }
+  | { kind: "facts"; title: string; items: Array<{ label: string; value: string; choices?: string[] }> }
   | { kind: "classification"; title: string; items: string[] }
   | { kind: "gallery"; title: string; images: MediaAsset[] }
   | { kind: "references"; title: string; items: ContentReference[] };

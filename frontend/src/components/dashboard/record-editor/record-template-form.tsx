@@ -2,8 +2,6 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import {
-  AlertTriangle,
-  CheckCircle2,
   ChevronRight,
   Edit3,
   Save,
@@ -18,6 +16,8 @@ import {
   validateSlug,
 } from "./record-editor-utils";
 import styles from "./record-editor.module.css";
+import controls from "../editor-controls.module.css";
+import { EditorFeedback } from "../editor-feedback";
 
 type RecordTemplateFormProps = {
   template: ActiveScientificTemplate;
@@ -283,7 +283,6 @@ export function RecordTemplateForm({
         aria-labelledby="scientific-attributes-heading"
       >
         <header className={styles.stepHeader}>
-          {mode === "create" && <p className={styles.stepNumber}>Part 2 of 2</p>}
           <h2 id="scientific-attributes-heading" className={styles.stepTitle} tabIndex={-1}>
             Scientific fields
           </h2>
@@ -673,71 +672,36 @@ export function RecordTemplateForm({
           </details>
 
           {/* Form Actions */}
-          <div className={styles.actionsBar}>
-            <div className={styles.actionGroup}>
-              <button
-                type="button"
-                className={styles.buttonGhost}
-                onClick={onCancel}
-                disabled={isSaving}
-              >
-                Cancel and return
-              </button>
-            </div>
-
-            <div className={styles.actionGroup}>
+          <div className={controls.footer}>
+            <div className={controls.actions}>
               <button
                 type="submit"
-                className={styles.buttonPrimary}
+                className={controls.primary}
                 disabled={isSaving}
               >
                 <Save aria-hidden="true" />
                 <span>
                   {isSaving
-                    ? "Saving draft…"
+                    ? "Saving…"
                     : mode === "create"
-                      ? "Save draft record"
+                      ? "Save draft"
                       : "Save changes"}
                 </span>
               </button>
+              <button type="button" className={controls.button} onClick={onCancel} disabled={isSaving}>
+                Cancel
+              </button>
             </div>
-          </div>
-
-          <div className={styles.saveFeedback} aria-live="polite">
-            {saveSuccessMessage && (
-              <div className={styles.bannerSuccess} role="status">
-                <CheckCircle2
-                  className={styles.bannerIcon}
-                  aria-hidden="true"
-                />
-                <div className={styles.bannerContent}>
-                  <span className={styles.bannerTitle}>Changes saved</span>
-                  <p className={styles.bannerText}>{saveSuccessMessage}</p>
-                </div>
-              </div>
-            )}
+            {saveSuccessMessage && <EditorFeedback tone="success">{saveSuccessMessage}</EditorFeedback>}
             {serverError && (
-              <div className={styles.bannerError} role="alert">
-                <AlertTriangle
-                  className={styles.bannerIcon}
-                  aria-hidden="true"
-                />
-                <div className={styles.bannerContent}>
-                  <span className={styles.bannerTitle}>
-                    Could not save draft
-                  </span>
-                  <p className={styles.bannerText}>{serverError}</p>
-                  {unlinkedServerIssues.length > 0 && (
-                    <ul className={styles.errorList}>
-                      {unlinkedServerIssues.map((issue, idx) => (
-                        <li key={idx}>
-                          {issue.message}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              </div>
+              <EditorFeedback tone="error">
+                <p>{serverError}</p>
+                {unlinkedServerIssues.length > 0 && (
+                  <ul className={styles.errorList}>
+                    {unlinkedServerIssues.map((issue, idx) => <li key={idx}>{issue.message}</li>)}
+                  </ul>
+                )}
+              </EditorFeedback>
             )}
           </div>
         </div>

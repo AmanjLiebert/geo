@@ -147,8 +147,8 @@ describe('PublicScientificContentService', () => {
 
     await service.listRecords('en', 5, 0, undefined, '  Calcite 50%  ');
 
-    expect(query.mock.calls[0]?.[1]).toEqual(['en', null, 5, 0, 'Calcite 50%']);
-    expect(query.mock.calls[1]?.[1]).toEqual(['en', null, 'Calcite 50%']);
+    expect(query.mock.calls[0]?.[1]).toEqual(['en', null, 5, 0, 'Calcite 50%', null]);
+    expect(query.mock.calls[1]?.[1]).toEqual(['en', null, 'Calcite 50%', null]);
     for (const [sql] of query.mock.calls) {
       expect(sql).toContain("r.status = 'published'");
       expect(sql).toContain("t.status = 'published'");

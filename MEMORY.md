@@ -15,6 +15,10 @@ This file is the small, durable index for delegated work. It is not a combined p
 
 The public privacy checklist remains `IMPLEMENTED_AWAITING_REVIEW` in `docs/agent-work/public-privacy-checklist/`. Google-only sign-in supersedes its phone consent flow. Its operator, contact, retention, and deployed browser storage checks remain open.
 
+The visitor catalogue and About usability changes remain `IMPLEMENTED_AWAITING_REVIEW` in `docs/agent-work/visitor-catalogue-audit/`. Their gate covers the catalogue API and UI together, including record eligibility and matched component builds.
+
+The dashboard editor workflow changes remain `IMPLEMENTED_AWAITING_REVIEW` in `docs/agent-work/dashboard-editor-workflows/`. Their gate covers the record stepper, category creation feedback, and record and About publication controls.
+
 The previous dashboard usability changes remain `IMPLEMENTED_AWAITING_REVIEW` in `docs/agent-work/dashboard-workflow-redesign/`.
 
 The public and dashboard usability audit fixes remain `IMPLEMENTED_AWAITING_REVIEW` in `docs/agent-work/ui-usability-audit-fixes/`. Their gate covers public-search eligibility, category publication and draft recovery, and the corrected UI flows.

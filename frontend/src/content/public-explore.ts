@@ -149,6 +149,7 @@ export function mapPublicCategories(
       category.description ??
       "No public summary is available yet.",
     recordCount: category.recordCount,
+    recordsAllowed: category.recordsAllowed,
     image: category.image
       ? {
           src: publicAssetUrl(category.image.viewEndpoint),
@@ -223,17 +224,31 @@ export function mapPublicRecordDetail(
     ? `${references.length} ${references.length === 1 ? "source" : "sources"}`
     : "No references are displayed for this record.";
 
-  const fieldItems = detail.fields.flatMap((field) => {
-    const value = readableValue(field.value);
-    return value
-      ? [
-          {
-            label: field.unit ? `${field.label} (${field.unit})` : field.label,
-            value,
-          },
-        ]
-      : [];
-  });
+  const fieldItems: Array<{ label: string; value: string; choices?: string[] }> = [];
+  const fieldNotes: Array<{ kind: "prose"; title: string; body: string[] }> = [];
+  const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "long", timeZone: "UTC" });
+  const numberFormat = new Intl.NumberFormat("en", { maximumSignificantDigits: 21 });
+  for (const field of detail.fields) {
+    const label = field.unit ? `${field.label} (${field.unit})` : field.label;
+    const raw = field.value;
+    if (field.dataType === "long_text" && typeof raw === "string" && raw.trim()) {
+      fieldNotes.push({ kind: "prose", title: label, body: raw.trim().split(/\r?\n(?:[ \t]*\r?\n)+/) });
+      continue;
+    }
+    if (field.dataType === "multi_choice" && Array.isArray(raw)) {
+      const choices = raw.filter((item): item is string => typeof item === "string" && Boolean(item.trim()));
+      if (choices.length) fieldItems.push({ label, value: choices.join(", "), choices });
+      continue;
+    }
+    let value = readableValue(raw);
+    if (typeof raw === "boolean") value = raw ? "Yes" : "No";
+    if (typeof raw === "number" && Number.isFinite(raw)) value = numberFormat.format(raw);
+    if (field.dataType === "date" && typeof raw === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+      const date = new Date(`${raw}T00:00:00Z`);
+      if (Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === raw) value = dateFormat.format(date);
+    }
+    if (value?.trim()) fieldItems.push({ label, value });
+  }
   const locationItems = detail.locations.flatMap((location, index) => {
     const name = [location.label, location.regionLabel]
       .filter(
@@ -323,6 +338,7 @@ export function mapPublicRecordDetail(
       title: "Key facts",
       items: fieldItems,
     });
+  sections.push(...fieldNotes);
   if (locationItems.length) {
     sections.push({
       kind: "facts",

@@ -16,8 +16,7 @@ export default function ProductPage() {
   return (
     <UnderDevelopment
       code="SHP"
-      eyebrow="Study shop"
-      title="Good things are being unearthed."
+      title="Study shop"
       message="We’re designing a clear, trustworthy place for geological learning objects, field tools and educational prints."
       icon={ShoppingBag}
     />

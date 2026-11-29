@@ -145,12 +145,23 @@ export class PublicScientificContentService {
     return this.presentCategory(row, locale);
   }
 
-  async listRecords(locale = 'en', limit = 20, offset = 0, categorySlug?: string, query?: string) {
+  async listRecords(
+    locale = 'en',
+    limit = 20,
+    offset = 0,
+    categorySlug?: string,
+    query?: string,
+    { type, direct = false, includeTypes = false }: {
+      type?: string;
+      direct?: boolean;
+      includeTypes?: boolean;
+    } = {},
+  ) {
     const safeLimit = Math.min(Math.max(limit, 1), 100);
     const safeOffset = Math.max(offset, 0);
     const queryText = query?.trim() || null;
     const recordTypeName = "CASE WHEN $1 = 'en' THEN COALESCE(tv.schema->>'recordTypeName', rtt.name) ELSE rtt.name END";
-    const eligibility = (parameter: string, mediaJoins = '') => `
+    const eligibility = (mediaJoins = '') => `
        FROM scientific_records r
        JOIN categories c ON c.id = r.category_id
        LEFT JOIN categories p ON p.id = c.parent_id
@@ -164,11 +175,13 @@ export class PublicScientificContentService {
        WHERE r.status = 'published'
          AND c.status = 'active' AND c.publication_status = 'published'
          AND (p.id IS NULL OR (p.status = 'active' AND p.publication_status = 'published'))
-         AND ($2::text IS NULL OR r.category_id IN (SELECT id FROM selected_categories))
-         AND (${parameter}::text IS NULL OR strpos(
+         AND ($2::text IS NULL OR ${direct ? 'c.slug = $2' : 'r.category_id IN (SELECT id FROM selected_categories)'})`;
+    const filters = (text: string, recordType: string) => `
+         AND (${text}::text IS NULL OR strpos(
            lower(concat_ws(' ', t.title, t.summary, t.description, ct.name, ${recordTypeName})),
-           lower(${parameter})
-         ) > 0)`;
+           lower(${text})
+         ) > 0)
+         AND (${recordType}::text IS NULL OR ${recordTypeName} = ${recordType})`;
     const mediaJoins = `
        LEFT JOIN record_media rm ON rm.record_id = r.id AND rm.is_primary = true
        LEFT JOIN media_assets m ON m.id = rm.media_asset_id
@@ -185,32 +198,57 @@ export class PublicScientificContentService {
               rm.caption AS image_caption, rm.description AS image_description,
               rm.alt_text AS image_alt_text, m.licence AS image_licence,
               m.credit AS image_credit
-       ${eligibility('$5', mediaJoins)}
+       ${eligibility(mediaJoins)}
+       ${filters('$5', '$6')}
        ORDER BY r.published_at DESC NULLS LAST, r.updated_at DESC, r.stable_id
        LIMIT $3 OFFSET $4`,
-      [locale, categorySlug ?? null, safeLimit, safeOffset, queryText],
+      [locale, categorySlug ?? null, safeLimit, safeOffset, queryText, type ?? null],
     );
     const counts = await this.dataSource.query<CountRow[]>(
       `${this.recordCategoryCte()}
        SELECT COUNT(*)::text AS total
-       ${eligibility('$3')}`,
-      [locale, categorySlug ?? null, queryText],
+       ${eligibility()}
+       ${filters('$3', '$4')}`,
+      [locale, categorySlug ?? null, queryText, type ?? null],
     );
+    const recordTypes = includeTypes
+      ? await this.dataSource.query<{ name: string }[]>(
+        `${this.recordCategoryCte()}
+         SELECT DISTINCT ${recordTypeName} AS name
+         ${eligibility()}
+         ORDER BY name`,
+        [locale, categorySlug ?? null],
+      )
+      : undefined;
     return {
       items: rows.map((row) => this.presentRecord(row, locale)),
       total: Number(counts[0]?.total ?? 0),
       limit: safeLimit,
       offset: safeOffset,
+      ...(recordTypes && { recordTypes: recordTypes.map(({ name }) => name) }),
     };
   }
 
   async getRecord(publicId: string, locale = 'en') {
+    return this.readRecord(locale, 'r.stable_id = $2', [publicId]);
+  }
+
+  async getRecordBySlug(category: string, slug: string, locale = 'en') {
+    return this.readRecord(
+      locale,
+      "r.category_id IN (SELECT id FROM selected_categories) AND COALESCE(r.slug, r.stable_id::text) = $3",
+      [category, slug],
+      this.recordCategoryCte(),
+    );
+  }
+
+  private async readRecord(locale: string, identity: string, identifiers: string[], prefix = '') {
     const rows = await this.dataSource.query<PublicRecordRow[]>(
-      `${this.recordBaseSelect()}
-       WHERE r.stable_id = $2 AND r.status = 'published'
+      `${prefix} ${this.recordBaseSelect()}
+       WHERE ${identity} AND r.status = 'published'
          AND c.status = 'active' AND c.publication_status = 'published'
          AND (p.id IS NULL OR (p.status = 'active' AND p.publication_status = 'published'))`,
-      [locale, publicId],
+      [locale, ...identifiers],
     );
     const row = rows[0];
     if (!row) throw new NotFoundException('Published record not found.');

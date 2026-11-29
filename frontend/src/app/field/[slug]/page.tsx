@@ -16,8 +16,7 @@ export default function FieldDetailPage() {
   return (
     <UnderDevelopment
       code="FLD"
-      eyebrow="Field notebook"
-      title="The field notes are taking shape."
+      title="Field notes"
       message="We’re preparing a better way to move through observations, photography and locality context without losing the scientific story."
       icon={ScanSearch}
     />

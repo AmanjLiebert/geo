@@ -1,5 +1,5 @@
-import Image from "next/image";
 import Link from "@/components/safe-link";
+import { CatalogueCard } from "@/components/catalogue-card";
 import { ArrowUpRight, RotateCcw, Search } from "lucide-react";
 import type { ReactNode } from "react";
 import type { ContentReference, SearchResult } from "@/content/types";
@@ -39,14 +39,26 @@ export function EmptyState({ title, text, resetHref }: { title: string; text: st
   return <div className="empty-state"><span>0 results</span><h2>{title}</h2><p>{text}</p><Link data-ui-action="primary" href={resetHref}>Clear filters</Link></div>;
 }
 
-export function ReferenceList({ items }: { items: ContentReference[] }) {
-  return <ol className="reference-list">{items.map((item, index) => <li key={`${item.label}-${index}`}><span>{String(index + 1).padStart(2, "0")}</span><div><strong>{item.label}</strong><p>{item.detail}</p>{item.href && <a href={item.href} target="_blank" rel="noreferrer">Open source <ArrowUpRight aria-hidden="true" /></a>}</div></li>)}</ol>;
+export function ReferenceList({ items, className }: { items: ContentReference[]; className?: string }) {
+  return <ol className={className}>{items.map((item, index) => (
+    <li key={`${item.label}-${index}`}>
+      {item.href ? <a href={item.href} target="_blank" rel="noreferrer">
+        {item.label}<ArrowUpRight size={15} aria-hidden="true" /><span className="sr-only"> (opens in a new tab)</span>
+      </a> : <strong>{item.label}</strong>}
+      {item.detail && <p>{item.detail}</p>}
+    </li>
+  ))}</ol>;
 }
 
 export function SearchResultCard({ result }: { result: SearchResult }) {
-  return <Link className="search-result-card" href={result.href}>
-    <div>{result.image.src && <Image src={result.image.src} alt="" fill sizes="150px" />}</div>
-    <article><span>{result.kind} · {result.context}</span><h3>{result.title}</h3><p>{result.summary}</p></article>
-    <ArrowUpRight aria-hidden="true" />
-  </Link>;
+  return <CatalogueCard
+    layout="result"
+    href={result.href}
+    title={result.title}
+    summary={result.summary}
+    image={result.image.src ? { ...result.image, alt: "" } : undefined}
+    imageSizes="(max-width: 760px) 50vw, 150px"
+    eyebrow={`${result.kind} · ${result.context}`}
+    action={result.kind === "record" ? "Open record" : "Open publication"}
+  />;
 }

@@ -1,16 +1,16 @@
 import type { Metadata } from "next";
 import { ExploreRoute } from "@/components/explore-route";
-import { getPublicRecord, listPublicRecords } from "@/lib/public-scientific-api";
+import { getPublicRecordBySlug, PublicScientificApiError } from "@/lib/public-scientific-api";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: PageProps<"/explore/[category]/[slug]">): Promise<Metadata> {
   const { category, slug } = await params;
-  const summary = (await listPublicRecords(category)).find(
-    (record) => (record.slug ?? record.publicId) === slug,
-  );
-  if (!summary) return { title: "Geological record" };
-  const record = await getPublicRecord(summary.publicId);
+  const record = await getPublicRecordBySlug(category, slug).catch((error: unknown) => {
+    if (error instanceof PublicScientificApiError && error.status === 404) return null;
+    throw error;
+  });
+  if (!record) return { title: "Geological record" };
   const description = record.summary ?? record.description ?? "Published geological record.";
   return {
     title: record.title,

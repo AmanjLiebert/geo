@@ -1,17 +1,18 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { mapPublicCategories, mapPublicRecord, mapPublicRecordDetail } from "@/content/public-explore";
 import {
-  emptyPublicRecordDetail,
-  mapPublicCategories,
-  mapPublicRecord,
-  mapPublicRecordDetail,
-} from "@/content/public-explore";
-import {
-  getPublicRecord,
+  getPublicRecordBySlug,
   listPublicCategories,
-  listPublicRecords,
+  listPublicRecordPage,
+  PublicScientificApiError,
 } from "@/lib/public-scientific-api";
-import { ExploreBrowser, type ExploreRecordBundle } from "./explore-browser";
-import { parseExploreQuery, type ExploreSearchParams } from "./explore-utils";
+import { ExploreBrowser } from "./explore-browser";
+import {
+  buildExploreHref, clampPage, EXPLORE_PAGE_SIZE, parseExploreQuery, type ExploreSearchParams,
+} from "./explore-utils";
+
+// Keep offsets within the public pagination contract.
+const MAX_PAGE = Math.floor(100_000 / EXPLORE_PAGE_SIZE) + 1;
 
 export async function ExploreRoute({
   selectedCategorySlug,
@@ -23,76 +24,58 @@ export async function ExploreRoute({
   searchParams: ExploreSearchParams;
 }) {
   const publicCategories = await listPublicCategories();
-  const categories = mapPublicCategories(publicCategories);
-  const selectedCategory = selectedCategorySlug
-    ? categories.find((category) => category.slug === selectedCategorySlug)
-    : undefined;
-  if (selectedCategorySlug && !selectedCategory) notFound();
-
-  const publicRecords = selectedCategorySlug
-    ? await listPublicRecords(selectedCategorySlug)
-    : [];
-  const mappedRecords = publicRecords.map((record) =>
-    mapPublicRecord(record, publicCategories),
-  );
-  const selectedSummary = selectedRecordSlug
-    ? mappedRecords.find(
-        (record) =>
-          record.slug === selectedRecordSlug &&
-          (record.categoryPath ?? [record.category]).includes(selectedCategorySlug ?? ""),
-      )
-    : undefined;
-  if (selectedRecordSlug && !selectedSummary) notFound();
-
-  let selectedBundle: ExploreRecordBundle | undefined;
-  if (selectedSummary) {
-    selectedBundle = mapPublicRecordDetail(
-      await getPublicRecord(selectedSummary.recordId),
-      publicCategories,
-    );
-  }
-
-  const recordBundles: ExploreRecordBundle[] = mappedRecords.map((record) => {
-    if (selectedBundle?.record.recordId === record.recordId) return selectedBundle;
+  const publishedCopy = new Map(publicCategories.map((category) => [category.slug, category]));
+  const collections = mapPublicCategories(publicCategories).map((category) => {
+    const copy = publishedCopy.get(category.slug);
     return {
-      record,
-      detail: emptyPublicRecordDetail(record),
-      gallery: record.image.src ? [record.image] : [],
+      category, count: category.recordCount,
+      summary: copy?.summary?.trim(),
+      description: copy?.description?.trim(),
     };
   });
-  const collections = categories.map((category) => ({
-    category,
-    count: category.recordCount,
-  }));
-  const collectionFilters = categories.map((category) => ({
-    categorySlug: category.slug,
-    definitions: [
-      {
-        key: "type" as const,
-        label: "Record type",
-        values: Array.from(
-          new Set(
-            mappedRecords
-              .filter((record) =>
-                (record.categoryPath ?? [record.category]).includes(category.slug),
-              )
-              .map((record) => record.recordType),
-          ),
-        ).sort((a, b) => a.localeCompare(b)),
-      },
-    ].filter((definition) => definition.values.length > 1),
-  }));
-  const initialQuery = parseExploreQuery(searchParams);
+  const category = collections.find(({ category }) => category.slug === selectedCategorySlug)?.category;
+  if (selectedCategorySlug && !category) notFound();
 
-  return (
-    <ExploreBrowser
-      key={`${selectedCategorySlug ?? "root"}:${selectedRecordSlug ?? "list"}:${JSON.stringify(initialQuery)}`}
-      collections={collections}
-      recordBundles={recordBundles}
-      collectionFilters={collectionFilters}
-      initialCategorySlug={selectedCategorySlug}
-      initialRecordSlug={selectedRecordSlug}
-      initialQuery={initialQuery}
-    />
-  );
+  const query = parseExploreQuery(searchParams);
+  if (!category) return <ExploreBrowser collections={collections} query={query} />;
+
+  const pathname = `/explore/${category.slug}`;
+  const collectionQuery = { ...query, image: undefined };
+  const page = Math.min(query.page, MAX_PAGE);
+  const start = (page - 1) * EXPLORE_PAGE_SIZE;
+  const filters = { query: query.q, type: query.type, direct: query.scope === "direct" };
+
+  if (selectedRecordSlug) {
+    const detail = await getPublicRecordBySlug(category.slug, selectedRecordSlug).catch((error: unknown) => {
+      if (error instanceof PublicScientificApiError && error.status === 404) notFound();
+      throw error;
+    });
+    const bundle = mapPublicRecordDetail(detail, publicCategories);
+    const offset = Math.max(0, start - 1);
+    const window = await listPublicRecordPage(category.slug, {
+      ...filters, offset, limit: EXPLORE_PAGE_SIZE + (offset < start ? 2 : 1),
+    });
+    const index = window.items.findIndex((record) => record.publicId === detail.publicId);
+    const item = (step: number) => {
+      const record = index < 0 ? undefined : window.items[index + step];
+      if (!record) return;
+      const targetPage = Math.floor((offset + index + step) / EXPLORE_PAGE_SIZE) + 1;
+      return {
+        name: record.title,
+        href: buildExploreHref(`${pathname}/${record.slug ?? record.publicId}`, collectionQuery, { page: targetPage }),
+      };
+    };
+    return <ExploreBrowser collections={collections} category={category} query={query}
+      bundle={bundle} position={index < 0 ? undefined : offset + index + 1} total={window.total}
+      previous={item(-1)} next={item(1)} />;
+  }
+
+  const result = await listPublicRecordPage(category.slug, {
+    ...filters, offset: start, limit: EXPLORE_PAGE_SIZE, includeTypes: true,
+  });
+  const lastPage = Math.min(clampPage(Infinity, result.total), MAX_PAGE);
+  if (query.page > lastPage) redirect(buildExploreHref(pathname, collectionQuery, { page: lastPage }));
+  return <ExploreBrowser collections={collections} category={category} query={query}
+    records={result.items.map((record) => mapPublicRecord(record, publicCategories))}
+    total={result.total} lastPage={lastPage} recordTypes={result.recordTypes} />;
 }

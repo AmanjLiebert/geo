@@ -699,7 +699,7 @@ describe("record-editor-utils", () => {
         }),
       );
       expect(html.indexOf("Save changes")).toBeGreaterThan(-1);
-      expect(html.indexOf("Changes saved")).toBeGreaterThan(
+      expect(html.indexOf("Your scientific fields are saved.")).toBeGreaterThan(
         html.indexOf("Save changes"),
       );
     });
@@ -757,28 +757,29 @@ describe("record-editor-utils", () => {
       },
     ];
 
-    it("renders direct attachment and subcategory choices when root allows direct records and has children", () => {
+    it("starts at the subcategory step if a browsed category cannot accept records", () => {
       const html = renderToStaticMarkup(
         createElement(RecordStructureSelector, {
           categories,
           isOpening: false,
           openingError: null,
           initialSelection: {
-            parentCategoryId: "cat-managed-root",
-            categoryId: "cat-managed-root",
-            isDirectAttachment: true,
+            parentCategoryId: null,
+            categoryId: null,
+            isDirectAttachment: false,
             recordTypeId: null,
           },
+          initialCategoryId: "cat-specialist-root",
           onConfirm: () => {},
         }),
       );
-      expect(html).toContain("Managed Region");
-      expect(html).toContain("Subcategory (optional)");
-      expect(html).toContain("Use Managed Region");
-      expect(html).toContain("Managed District");
+      expect(html).toContain("Choose a subcategory");
+      expect(html).toContain("Invertebrates");
+      expect(html).not.toContain("Use Fossils directly");
+      expect(html).not.toContain("Managed Region");
     });
 
-    it("renders subcategories directly without direct attachment radio when root forbids direct records", () => {
+    it("starts at the record type step for a browsed category that can accept records", () => {
       const html = renderToStaticMarkup(
         createElement(RecordStructureSelector, {
           categories,
@@ -794,9 +795,9 @@ describe("record-editor-utils", () => {
         }),
       );
       expect(html).toContain("Fossils");
-      expect(html).toContain("Subcategory (required)");
-      expect(html).toContain("Invertebrates");
-      expect(html).not.toContain("Use Fossils");
+      expect(html).toContain("Choose a record type");
+      expect(html).toContain("Fossils / Invertebrates");
+      expect(html).not.toContain("Choose a subcategory");
     });
 
     it("preselects a browsed descendant and shows its full path under the root", () => {
@@ -810,8 +811,8 @@ describe("record-editor-utils", () => {
         openingError: null,
         onConfirm: () => {},
       }));
-      expect(html).toContain('value="cat-managed-root" selected=""');
-      expect(html).toContain('value="cat-managed-site" selected="">Managed District / Fossil Site');
+      expect(html).toContain("Choose a record type");
+      expect(html).toContain("Managed Region / Managed District / Fossil Site");
     });
   });
 

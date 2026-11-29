@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef } from "react";
+import controls from "./editor-controls.module.css";
 
 export function ConfirmationDialog({ title, message, cancelLabel = "Cancel", confirmLabel, onCancel, onConfirm }: {
   title: string;
@@ -34,8 +35,8 @@ export function ConfirmationDialog({ title, message, cancelLabel = "Cancel", con
     <h2 id={`${id}-title`}>{title}</h2>
     <p id={`${id}-message`}>{message}</p>
     <div>
-      <button type="button" data-ui-action="secondary" onClick={() => finish(onCancel)}>{cancelLabel}</button>
-      <button type="button" data-ui-action="primary" onClick={() => finish(onConfirm)}>{confirmLabel}</button>
+      <button type="button" className={controls.button} onClick={() => finish(onCancel)}>{cancelLabel}</button>
+      <button type="button" className={controls.primary} onClick={() => finish(onConfirm)}>{confirmLabel}</button>
     </div>
   </dialog>;
 }

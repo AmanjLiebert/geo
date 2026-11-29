@@ -17,6 +17,7 @@ import {
   PublicLocaleQueryDto,
   PublicImageQueryDto,
   PublicRecordListQueryDto,
+  PublicRecordSlugQueryDto,
 } from './dto/public-scientific-query.dto';
 import { PublicScientificContentService } from './public-scientific-content.service';
 import { PublicSlugPipe } from './public-slug.pipe';
@@ -64,7 +65,14 @@ export class PublicScientificContentController {
       query.offset ?? 0,
       query.category,
       query.q,
+      { type: query.type, direct: query.scope === 'direct', includeTypes: query.include === 'types' },
     );
+  }
+
+  @Get('records/by-slug')
+  @Header('Cache-Control', PUBLIC_REVALIDATE)
+  getRecordBySlug(@Query() query: PublicRecordSlugQueryDto) {
+    return this.content.getRecordBySlug(query.category, query.slug, query.locale ?? 'en');
   }
 
   @Get('records/:publicId')

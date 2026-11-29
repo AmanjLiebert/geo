@@ -66,6 +66,32 @@ describe("public Explore mapping", () => {
     expect(record.summary).toBe("No public summary is available yet.");
   });
 
+  it("preserves typed scientific observations without conflating blanks, zero and false", () => {
+    const { detail } = mapPublicRecordDetail({
+      ...summary, description: null, locations: [], references: [], media: [], relatedRecords: [],
+      fields: [
+        { label: "Observed", dataType: "boolean", unit: null, value: false },
+        { label: "Count", dataType: "integer", unit: null, value: 0 },
+        { label: "Thickness", dataType: "decimal", unit: "m", value: 0.125 },
+        { label: "Collected", dataType: "date", unit: null, value: "2024-02-29" },
+        { label: "Notes", dataType: "long_text", unit: null, value: "First paragraph.\n\nSecond paragraph." },
+        { label: "Structures", dataType: "multi_choice", unit: null, value: ["Cross-bedding", "Ripples, asymmetric"] },
+        { label: "Empty", dataType: "text", unit: null, value: " " },
+      ],
+    }, categories);
+    const facts = detail.sections.flatMap((section) => section.kind === "facts" ? section.items : []);
+    expect(facts).toEqual([
+      { label: "Observed", value: "No" },
+      { label: "Count", value: "0" },
+      { label: "Thickness (m)", value: "0.125" },
+      { label: "Collected", value: "February 29, 2024" },
+      { label: "Structures", value: "Cross-bedding, Ripples, asymmetric", choices: ["Cross-bedding", "Ripples, asymmetric"] },
+    ]);
+    expect(detail.sections).toContainEqual({
+      kind: "prose", title: "Notes", body: ["First paragraph.", "Second paragraph."],
+    });
+  });
+
   it("maps only real public fields, safe locations, and attached references", () => {
     const detail: PublicRecordDetail = {
       ...summary,

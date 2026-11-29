@@ -30,6 +30,20 @@ export class PublicRecordListQueryDto extends PublicCategoryListQueryDto {
   @IsOptional()
   @Transform(({ value }) => normalizeString(value as unknown))
   @IsString()
+  @MaxLength(160)
+  type?: string;
+
+  @IsOptional()
+  @IsIn(['direct'])
+  scope?: 'direct';
+
+  @IsOptional()
+  @IsIn(['types'])
+  include?: 'types';
+
+  @IsOptional()
+  @Transform(({ value }) => normalizeString(value as unknown))
+  @IsString()
   @MaxLength(120)
   q?: string;
 
@@ -39,6 +53,18 @@ export class PublicRecordListQueryDto extends PublicCategoryListQueryDto {
   @MaxLength(120)
   @Matches(PUBLIC_SLUG_PATTERN)
   category?: string;
+}
+
+export class PublicRecordSlugQueryDto extends PublicLocaleQueryDto {
+  @IsString()
+  @MaxLength(120)
+  @Matches(PUBLIC_SLUG_PATTERN)
+  category!: string;
+
+  @IsString()
+  @MaxLength(160)
+  @Matches(PUBLIC_SLUG_PATTERN)
+  slug!: string;
 }
 
 export function isPublicSlug(value: string): boolean {

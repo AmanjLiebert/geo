@@ -602,6 +602,10 @@
   margin-inline: auto;
 }
 
+.mainInner:has([data-dashboard-editor]) {
+  padding-block-start: clamp(12px, 2vw, 24px);
+}
+
 /* ============================================================
    Dashboard home — genuine empty state
    ============================================================ */

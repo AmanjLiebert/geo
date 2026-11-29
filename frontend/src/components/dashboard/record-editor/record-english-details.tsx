@@ -1,11 +1,14 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { Save } from "lucide-react";
 import {
   DashboardApiError,
   type ScientificRecordDetail,
 } from "@/lib/dashboard-api";
 import { saveEnglishRecordDetails } from "@/lib/record-extras-api";
+import { EditorFeedback } from "../editor-feedback";
+import controls from "../editor-controls.module.css";
 import styles from "./record-editor.module.css";
 
 type EnglishDetails = { title: string; summary: string; description: string };
@@ -164,24 +167,18 @@ export function RecordEnglishDetails({
             }
           />
         </div>
-        {error && (
-          <p className={styles.bannerError} role="alert">
-            {error}
-          </p>
-        )}
-        {message && (
-          <p className={styles.bannerSuccess} role="status">
-            {message}
-          </p>
-        )}
-        <div className={styles.actionsBar}>
-          <button
-            className={styles.buttonPrimary}
-            type="submit"
-            disabled={saving || !dirty}
-          >
-            {saving ? "Saving…" : "Save details"}
-          </button>
+        <div className={controls.footer}>
+          <div className={controls.actions}>
+            <button
+              className={controls.primary}
+              type="submit"
+              disabled={saving || !dirty}
+            >
+              <Save aria-hidden="true" /> {saving ? "Saving…" : "Save details"}
+            </button>
+        </div>
+        {error && <EditorFeedback tone="error">{error}</EditorFeedback>}
+        {message && <EditorFeedback tone="success">{message}</EditorFeedback>}
         </div>
       </form>
     </section>

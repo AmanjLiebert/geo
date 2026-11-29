@@ -22,6 +22,7 @@ describe('public scientific HTTP boundary', () => {
     getCategory: vi.fn(),
     listRecords: vi.fn(),
     getRecord: vi.fn(),
+    getRecordBySlug: vi.fn(),
     getCategoryImageAssetId: vi.fn(),
     getRecordImageAssetId: vi.fn(),
     getRecordAttachmentImageAssetId: vi.fn(),
@@ -73,6 +74,7 @@ describe('public scientific HTTP boundary', () => {
     content.getCategory.mockResolvedValue({ slug: 'rocks' });
     content.listRecords.mockResolvedValue({ items: [], total: 0, limit: 20, offset: 0 });
     content.getRecord.mockResolvedValue({ publicId });
+    content.getRecordBySlug.mockResolvedValue({ publicId });
     content.getCategoryImageAssetId.mockResolvedValue('image-1');
     content.getRecordImageAssetId.mockResolvedValue('image-1');
     content.getRecordAttachmentImageAssetId.mockResolvedValue('image-2');
@@ -106,6 +108,10 @@ describe('public scientific HTTP boundary', () => {
     '/api/v1/public/scientific/records?locale=ckb',
     '/api/v1/public/scientific/records?category=../private',
     '/api/v1/public/scientific/records?q=one&q=two',
+    '/api/v1/public/scientific/records?scope=all',
+    '/api/v1/public/scientific/records?include=internal',
+    '/api/v1/public/scientific/records/by-slug?category=rocks',
+    '/api/v1/public/scientific/records/by-slug?category=rocks&slug=../private',
     `/api/v1/public/scientific/records?q=${'a'.repeat(121)}`,
   ])('rejects malformed public list input: %s', async (url) => {
     const response = await app.inject({ method: 'GET', url });
@@ -115,10 +121,25 @@ describe('public scientific HTTP boundary', () => {
   it('passes a trimmed keyword to the published record list for anonymous search', async () => {
     const response = await app.inject({
       method: 'GET',
-      url: '/api/v1/public/scientific/records?limit=5&q=%20Calcite%20',
+      url: '/api/v1/public/scientific/records?limit=5&q=%20Calcite%20&category=rocks&type=Rock%20specimen&scope=direct&include=types',
     });
     expect(response.statusCode).toBe(200);
-    expect(content.listRecords).toHaveBeenCalledWith('en', 5, 0, undefined, 'Calcite');
+    expect(content.listRecords).toHaveBeenCalledWith('en', 5, 0, 'rocks', 'Calcite', {
+      type: 'Rock specimen',
+      direct: true,
+      includeTypes: true,
+    });
+    expect(sessions.authenticate).not.toHaveBeenCalled();
+  });
+
+  it.each(['sample-record', 'a'.repeat(160)])('resolves a signed-out public record by its catalogue path: %s', async (slug) => {
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/v1/public/scientific/records/by-slug?category=rocks&slug=${slug}`,
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ publicId });
+    expect(content.getRecordBySlug).toHaveBeenCalledWith('rocks', slug, 'en');
     expect(sessions.authenticate).not.toHaveBeenCalled();
   });
 

@@ -1,8 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { ArrowRight, RotateCcw } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { ArrowLeft, ArrowRight, Check, ChevronRight, RotateCcw } from "lucide-react";
 import Link from "@/components/safe-link";
+import { getDashboardCategoryImageId } from "@/lib/category-management-api";
+import { EditorFeedback } from "../editor-feedback";
+import { RecordCategoryVisual } from "../record-list/record-category-visual";
+import controls from "../editor-controls.module.css";
 import {
   listCategoryRecordTypes,
   DashboardApiError,
@@ -13,14 +17,24 @@ import { buildCategoryTree, getRecordCategoryPath } from "./record-editor-utils"
 import type { StructureSelection } from "./record-editor-types";
 import styles from "./record-editor.module.css";
 
-type RecordStructureSelectorProps = {
-  categories: StructureCategory[];
-  initialSelection: StructureSelection;
-  initialCategoryId?: string;
-  isOpening: boolean;
-  openingError: { categoryId: string; recordTypeId: string; message: string } | null;
-  onConfirm: (selection: StructureSelection, recordTypes: CategoryRecordType[]) => void;
-};
+const steps = ["Category", "Record type", "Scientific fields"] as const;
+type SetupStage = "category" | "subcategory" | "type";
+type OpeningError = { categoryId: string; recordTypeId: string; message: string };
+
+export function RecordCreationProgress({ current }: { current: 0 | 1 | 2 }) {
+  return (
+    <ol className={styles.creationProgress} aria-label="Record creation progress">
+      {steps.map((label, index) => (
+        <li key={label} aria-current={index === current ? "step" : undefined}>
+          <span className={styles.progressMark} aria-hidden="true">
+            {index < current ? <Check size={13} /> : index + 1}
+          </span>
+          {label}
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 export function RecordStructureSelector({
   categories,
@@ -29,7 +43,14 @@ export function RecordStructureSelector({
   isOpening,
   openingError,
   onConfirm,
-}: RecordStructureSelectorProps) {
+}: {
+  categories: StructureCategory[];
+  initialSelection: StructureSelection;
+  initialCategoryId?: string;
+  isOpening: boolean;
+  openingError: OpeningError | null;
+  onConfirm: (selection: StructureSelection, recordTypes: CategoryRecordType[]) => void;
+}) {
   const paths = useMemo(() => categories.filter((category) => category.recordsAllowed)
     .map((category) => getRecordCategoryPath(categories, category.id))
     .filter((path) => path.length > 0), [categories]);
@@ -39,104 +60,147 @@ export function RecordStructureSelector({
   const initialId = initialSelection.categoryId ?? initialCategoryId;
   const initialPath = getRecordCategoryPath(categories, initialId);
   const initialRoot = roots.find(({ category }) => category.id === initialPath[0]?.id);
+  const initialEligible = paths.some((path) => path.at(-1)?.id === initialId);
   const [rootId, setRootId] = useState(initialRoot?.category.id ?? "");
-  const [categoryId, setCategoryId] = useState(
-    initialId && paths.some((path) => path.at(-1)?.id === initialId) ? initialId : "",
-  );
+  const [categoryId, setCategoryId] = useState(initialEligible ? initialId ?? "" : "");
+  const [stage, setStage] = useState<SetupStage>(initialEligible ? "type" : initialRoot ? "subcategory" : "category");
+  const [recordTypeId, setRecordTypeId] = useState(initialSelection.recordTypeId);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const moved = useRef(false);
   const root = roots.find(({ category }) => category.id === rootId);
   const subcategories = paths.filter((path) => path[0].id === rootId && path.length > 1);
+  const currentPath = paths.find((path) => path.at(-1)?.id === categoryId);
+
+  useEffect(() => {
+    if (moved.current) heading.current?.focus({ preventScroll: true });
+  }, [stage]);
+
+  function moveTo(next: SetupStage) {
+    moved.current = true;
+    setStage(next);
+  }
+
+  function chooseCategory(id: string) {
+    if (id !== categoryId) setRecordTypeId(null);
+    setCategoryId(id);
+    moveTo("type");
+  }
+
+  function chooseRoot(id: string) {
+    if (id !== rootId) {
+      setCategoryId("");
+      setRecordTypeId(null);
+    }
+    setRootId(id);
+    if (paths.some((path) => path[0].id === id && path.length > 1)) moveTo("subcategory");
+    else chooseCategory(id);
+  }
+
+  function back() {
+    moveTo(stage === "type" && subcategories.length > 0 ? "subcategory" : "category");
+  }
+
+  const title = stage === "category" ? "Choose a category" : stage === "subcategory" ? "Choose a subcategory" : "Choose a record type";
+  const context = stage === "subcategory"
+    ? root?.category.name
+    : currentPath?.map(({ name }) => name).join(" / ");
 
   return (
     <section className={`${styles.stepCard} ${styles.recordSetup}`} aria-labelledby="record-setup-heading">
-      <header className={styles.stepHeader}>
-        <p className={styles.stepNumber}>Part 1 of 2</p>
-        <h2 id="record-setup-heading" className={styles.stepTitle} tabIndex={-1}>Category and record type</h2>
-        <p className={styles.stepDescription}>
-          The category tells people where to find the record. The record type, such as a specimen or a field observation, determines which fields you fill in.
-        </p>
+      <RecordCreationProgress current={stage === "type" ? 1 : 0} />
+      <header className={styles.setupHeading}>
+        <h2 id="record-setup-heading" className={styles.stepTitle} tabIndex={-1} ref={heading}>{title}</h2>
+        {stage !== "category" && context && <p className={styles.setupContext}>{context}</p>}
+        {stage === "type" && <p className={styles.fieldHelp}>The type determines which scientific fields you fill in.</p>}
       </header>
 
-      {roots.length === 0 ? (
-        <div className={styles.bannerError} role="status">
-          <div className={styles.bannerContent}>
-            <strong>No categories can accept records yet.</strong>
-            <p>Set up a category that allows records, then return to this form.</p>
-            <Link className={styles.buttonSecondary} href="/dashboard/categories">Manage categories</Link>
-          </div>
-        </div>
-      ) : (
-        <div className={styles.recordSetupFields}>
-          <div className={styles.fieldGroup}>
-            <label className={styles.fieldLabel} htmlFor="record-category">Category</label>
-            <select
-              id="record-category" name="category" className={styles.select} value={rootId} disabled={isOpening}
-              onChange={(event) => {
-                const next = roots.find(({ category }) => category.id === event.target.value);
-                setRootId(event.target.value);
-                setCategoryId(next?.allowsDirectRecords ? next.category.id : "");
-              }}
-            >
-              <option value="">Choose a category</option>
-              {roots.map(({ category }) => <option key={category.id} value={category.id}>{category.name}</option>)}
-            </select>
-          </div>
+      {!roots.length && (
+        <EditorFeedback tone="warning">
+          <p>Set up a category that can accept records to continue.</p>
+          <Link href="/dashboard/categories">Manage categories</Link>
+        </EditorFeedback>
+      )}
 
-          {root && (subcategories.length > 0 || !categoryId) && (
-            <div className={styles.fieldGroup}>
-              <label className={styles.fieldLabel} htmlFor="record-subcategory">
-                Subcategory {root.allowsDirectRecords ? "(optional)" : "(required)"}
-              </label>
-              <select id="record-subcategory" name="subcategory" className={styles.select} value={categoryId}
-                disabled={isOpening} onChange={(event) => setCategoryId(event.target.value)}>
-                <option value="" disabled>{root.allowsDirectRecords ? "Choose where the record belongs" : "Choose a subcategory"}</option>
-                {root.allowsDirectRecords && <option value={rootId}>Use {root.category.name}</option>}
-                {subcategories.map((path) => {
-                  const id = path[path.length - 1].id;
-                  return <option key={id} value={id}>{path.slice(1).map(({ name }) => name).join(" / ")}</option>;
-                })}
-              </select>
-            </div>
-          )}
+      {stage === "category" && roots.length > 0 && (
+        <ul className={styles.setupChoices} aria-label="Categories">
+          {roots.map(({ category }) => (
+            <Choice key={category.id} category={category} selected={category.id === rootId} onChoose={() => chooseRoot(category.id)} />
+          ))}
+        </ul>
+      )}
 
-          {categoryId ? (
-            <RecordTypePicker
-              key={categoryId}
-              categoryId={categoryId}
-              initialRecordTypeId={initialSelection.categoryId === categoryId ? initialSelection.recordTypeId : null}
-              isOpening={isOpening}
-              openingError={openingError?.categoryId === categoryId ? openingError : null}
-              onOpen={(recordTypeId, types) => onConfirm({
-                parentCategoryId: rootId,
-                categoryId,
-                isDirectAttachment: categoryId === rootId,
-                recordTypeId,
-              }, types)}
-            />
-          ) : (
-            <p className={styles.fieldHelp}>
-              {root ? "Choose a subcategory to see its record types." : "Choose a category to get started."}
-            </p>
+      {stage === "subcategory" && (
+        <ul className={styles.setupChoices} aria-label="Subcategories">
+          {root?.allowsDirectRecords && (
+            <Choice category={root.category} label={`Use ${root.category.name} directly`}
+              selected={rootId === categoryId} onChoose={() => chooseCategory(rootId)} />
           )}
+          {subcategories.map((path) => {
+            const category = path[path.length - 1];
+            return <Choice key={category.id} category={category} label={path.slice(1).map(({ name }) => name).join(" / ")}
+              selected={category.id === categoryId} onChoose={() => chooseCategory(category.id)} />;
+          })}
+        </ul>
+      )}
+
+      {stage === "type" ? (
+        <RecordTypePicker
+          key={categoryId}
+          categoryId={categoryId}
+          selectedId={recordTypeId}
+          onSelect={setRecordTypeId}
+          isOpening={isOpening}
+          openingError={openingError?.categoryId === categoryId ? openingError : null}
+          onBack={back}
+          onOpen={(recordTypeId, types) => onConfirm({
+            parentCategoryId: rootId,
+            categoryId,
+            isDirectAttachment: categoryId === rootId,
+            recordTypeId,
+          }, types)}
+        />
+      ) : stage === "subcategory" && (
+        <div className={controls.footer}>
+          <div className={controls.actions}>
+            <button type="button" className={styles.setupBack} onClick={back}><ArrowLeft aria-hidden="true" /> Back</button>
+          </div>
         </div>
       )}
     </section>
   );
 }
 
-function RecordTypePicker({ categoryId, initialRecordTypeId, isOpening, openingError, onOpen }: {
+function Choice({ category, label = category.name, selected, onChoose }: {
+  category: StructureCategory;
+  label?: string;
+  selected: boolean;
+  onChoose: () => void;
+}) {
+  return (
+    <li>
+      <button type="button" data-ui-action="selection"
+        className={selected ? `${styles.setupChoice} active` : styles.setupChoice} onClick={onChoose}>
+        <RecordCategoryVisual stableKey={category.stableKey} imageMediaAssetId={getDashboardCategoryImageId(category)} />
+        <span>{label}{selected && <small>Selected</small>}</span>
+        {selected ? <Check aria-hidden="true" size={17} /> : <ChevronRight aria-hidden="true" size={17} />}
+      </button>
+    </li>
+  );
+}
+
+function RecordTypePicker({ categoryId, selectedId, onSelect, isOpening, openingError, onBack, onOpen }: {
   categoryId: string;
-  initialRecordTypeId: string | null;
+  selectedId: string | null;
+  onSelect: (id: string) => void;
   isOpening: boolean;
-  openingError: { recordTypeId: string; message: string } | null;
+  openingError: OpeningError | null;
+  onBack: () => void;
   onOpen: (recordTypeId: string, recordTypes: CategoryRecordType[]) => void;
 }) {
   const [attempt, setAttempt] = useState(0);
   const [types, setTypes] = useState<CategoryRecordType[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(initialRecordTypeId);
   const recordType = types?.find(({ id }) => id === selectedId) ?? (types?.length === 1 ? types[0] : undefined);
-  const isLoading = types === null && loadError === null;
-  const canOpen = Boolean(recordType) && !isOpening;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -145,67 +209,60 @@ function RecordTypePicker({ categoryId, initialRecordTypeId, isOpening, openingE
         if (!controller.signal.aborted) setTypes(items);
       })
       .catch((error) => {
-        if (controller.signal.aborted) return;
-        setLoadError(error instanceof DashboardApiError ? error.message : "Try loading the record types again.");
+        if (!controller.signal.aborted) setLoadError(error instanceof DashboardApiError ? error.message : "Try loading the record types again.");
       });
     return () => controller.abort();
   }, [categoryId, attempt]);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (types && recordType && canOpen) onOpen(recordType.id, types);
+    if (types && recordType && !isOpening) onOpen(recordType.id, types);
   }
 
   return (
     <form className={styles.recordTypePicker} onSubmit={submit}>
-      <div className={styles.fieldGroup}>
-        <label className={styles.fieldLabel} htmlFor="record-type">Record type</label>
-        <select
-          id="record-type" name="recordType" className={styles.select} value={recordType?.id ?? ""}
-          onChange={(event) => setSelectedId(event.target.value)} disabled={!types?.length || isOpening}
-          aria-describedby={recordType?.description ? "record-type-help" : undefined}
-        >
-          <option value="" disabled>{isLoading ? "Loading record types…" : "Choose a record type"}</option>
-          {types?.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-        </select>
-        {recordType?.description && <p id="record-type-help" className={styles.fieldHelp}>{recordType.description}</p>}
-      </div>
+      {types && types.length > 0 && (
+        <fieldset disabled={isOpening} className={styles.typeChoices}>
+          <legend className={styles.typeLegend}>Available record types</legend>
+          <div className={styles.setupChoices}>
+            {types.map(({ id, name, description }) => (
+              <label key={id} className={styles.typeChoice}>
+                <input type="radio" name="record-type" value={id} aria-label={name}
+                  aria-describedby={description && id === recordType?.id ? `type-help-${id}` : undefined}
+                  checked={id === recordType?.id} onChange={() => onSelect(id)} />
+                <span>{name}{description && id === recordType?.id && <small id={`type-help-${id}`}>{description}</small>}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+      {!types && !loadError && <EditorFeedback>Loading record types…</EditorFeedback>}
+      {types?.length === 0 && (
+        <EditorFeedback tone="warning">
+          <p>This category has no record types.</p>
+          <Link href={`/dashboard/categories/record-types?categoryId=${encodeURIComponent(categoryId)}`}>Manage record types</Link>
+        </EditorFeedback>
+      )}
 
-      {isLoading && <p className={styles.fieldHelp} role="status">Loading record types…</p>}
-      {loadError && (
-        <div className={styles.bannerError} role="alert">
-          <div className={styles.bannerContent}>
-            <strong>Could not load record types</strong>
-            <p>{loadError}</p>
-            <button type="button" className={styles.buttonSecondary} onClick={() => {
+      <div className={controls.footer}>
+        <div className={controls.actions}>
+          <button type="button" className={styles.setupBack} onClick={onBack} disabled={isOpening}><ArrowLeft aria-hidden="true" /> Back</button>
+          {loadError ? (
+            <button type="button" className={controls.button} onClick={() => {
               setLoadError(null);
               setAttempt((value) => value + 1);
-            }}><RotateCcw size={16} aria-hidden="true" /> Retry</button>
-          </div>
-        </div>
-      )}
-      {types?.length === 0 && (
-        <div className={styles.bannerError} role="status">
-          <div className={styles.bannerContent}>
-            <p>This category has no record types. Choose a different category or set up a type for this one.</p>
-            <Link className={styles.buttonSecondary} href={`/dashboard/categories/record-types?categoryId=${encodeURIComponent(categoryId)}`}>
-              Manage record types
-            </Link>
-          </div>
-        </div>
-      )}
-
-      {Boolean(types?.length) && (
-        <div className={styles.recordSetupActions}>
-          <button type="submit" className={styles.buttonPrimary} disabled={!canOpen}>
-            {isOpening ? "Opening scientific fields…" : "Open scientific fields"}
-            <ArrowRight size={17} aria-hidden="true" />
-          </button>
-          {openingError && recordType?.id === openingError.recordTypeId && (
-            <p className={styles.fieldError} role="alert">{openingError.message} Choose Open scientific fields to retry.</p>
+            }}><RotateCcw aria-hidden="true" /> Retry</button>
+          ) : (
+            <button type="submit" className={styles.setupNext} disabled={!recordType || isOpening}>
+              {isOpening ? "Opening scientific fields…" : "Open scientific fields"} <ArrowRight aria-hidden="true" />
+            </button>
           )}
         </div>
-      )}
+        {loadError && <EditorFeedback tone="error">{loadError}</EditorFeedback>}
+        {openingError && recordType?.id === openingError.recordTypeId && (
+          <EditorFeedback tone="error">{openingError.message} Try opening the fields again.</EditorFeedback>
+        )}
+      </div>
     </form>
   );
 }

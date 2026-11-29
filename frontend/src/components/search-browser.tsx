@@ -37,9 +37,9 @@ export function SearchBrowser({ filters, results, recordsUnavailable }: {
         <div className="search-refinement-content">
           <form action="/search">
             <input type="hidden" name="q" value={q} />
-            <label>Content type<select name="type" defaultValue={filters.type}>
-              <option value="">All content</option>
-              {types.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+            <label>Content type<select name="type" defaultValue={filters.type === "research" ? "research" : ""}>
+              <option value="">Published geological records</option>
+              <option value="research">Research showcase preview</option>
             </select></label>
             <label>Region<input name="region" defaultValue={filters.region} maxLength={120} placeholder="Erbil Governorate…" /></label>
             <label>Geological age<input name="age" defaultValue={filters.age} maxLength={120} placeholder="Cretaceous…" /></label>
@@ -52,16 +52,19 @@ export function SearchBrowser({ filters, results, recordsUnavailable }: {
     <section className="subpage-section"><div className="shell">
       {recordsUnavailable && <div className="empty-state" role="alert">
         <h2>Published records are temporarily unavailable</h2>
-        <p>Try again to search the published catalogue. Research showcase results may still appear below.</p>
-        <Link data-ui-action="primary" href={`/search?${new URLSearchParams(filters)}`}>Try again</Link>
+        <p>Try again to search the published catalogue.</p>
+        <form action="/search">
+          {Object.entries(filters).map(([name, value]) => value && <input key={name} type="hidden" name={name} value={value} />)}
+          <button type="submit" data-ui-action="primary">Try again</button>
+        </form>
       </div>}
       {grouped.length > 0 ? <>
         <ResultsHeader count={results.length} label={results.length === 1 ? "result" : "results"} resetHref="/search" filtered={filtered} />
         <div className="search-groups">{grouped.map((group) => <section key={group.value}>
-          <header><h2>{group.label}</h2><strong>{group.results.length}</strong></header>
+          <header><h2>{group.label}</h2></header>
           <div>{group.results.map((result) => <SearchResultCard result={result} key={`${result.kind}-${result.slug}`} />)}</div>
         </section>)}</div>
-      </> : filtered ? !recordsUnavailable && <EmptyState title="No matching evidence" text="Try a shorter term or remove a filter." resetHref="/search" />
+      </> : filtered ? !recordsUnavailable && <EmptyState title="No matching results" text="Try a shorter term or remove a filter." resetHref="/search" />
         : <div className="search-start"><Search aria-hidden="true" /><h2>Start with a geological clue</h2><p>Search for a title or keyword, or use the filters to browse by context.</p><Link href="/explore">Browse collections</Link></div>}
     </div></section>
   </>;

@@ -24,6 +24,19 @@ Geo-Kurdistan is a public geological knowledge platform used by visitors, studen
 10. Trust is attributable: scientific claims, news, managed pages, AI answers, and ownership information show who published or reviewed them and when.
 11. Security is understandable: sensitive actions, session problems, permission denials, upload quarantine, and recovery states are explained without exposing private implementation detail.
 
+## Human-computer interaction (HCI)
+
+Use Nielsen's usability heuristics, the Laws of UX, and the visual design principles below when designing or reviewing a user flow.
+
+- **Make system status visible.** Acknowledge actions promptly, show progress when waiting matters, and clearly communicate the outcome and available next steps.
+- **Use familiar language and patterns.** Match the vocabulary and order of the user's work. Use consistent labels and controls across the site and follow platform conventions.
+- **Give users control and prevent mistakes.** Provide a clear way to go back or cancel. Offer undo where supported, validate input where people can correct it, and confirm actions with serious consequences.
+- **Keep choices and context visible.** Show active filters, selections, and relevant details where they are needed. Group related choices and break complex decisions into meaningful steps. Keep the basic path discoverable and offer shortcuts for frequent work.
+- **Support recovery and provide help in context.** Explain what happened in plain language, preserve work where possible, and offer a specific next action. Put short instructions close to the control or task they explain.
+- **Make the screen easy to scan and operate.** Use scale and hierarchy to signal importance, balance visual weight, use contrast for readability and emphasis, and group related elements through proximity, similarity, or a shared surface. Keep tap targets easy to reach and use the available space for information that helps the current task.
+
+For example, map filters should keep active choices visible, show when results are updating, and offer a clear way to adjust or clear filters when no sites match.
+
 ## Visual language
 
 - Direction: modern geological field archive; Neo-scientific structure with clean Material-style organization.
@@ -34,6 +47,16 @@ Geo-Kurdistan is a public geological knowledge platform used by visitors, studen
 
 The protected dashboard uses the same tokens, typography, action language, and geological character. It may be denser than the public site, but it must not become a visually unrelated generic administration template.
 
+### Palette and colour roles
+
+Use one shared interface palette across the public site and dashboard. Build it around two or three main colours, with one clear job for each. Use the same colour for the same role across screens. Two are enough when they cover the interface's needs. Add a third only when it has a distinct job.
+
+- **Iron** draws attention to primary actions, such as Apply filters or Save.
+- **Shale** identifies scientific content and evidence surfaces.
+- **Ochre** highlights supporting context, including labels, pagination, and current selections where the component uses a colour highlight.
+
+Use neutral tokens for text, borders, and general surfaces. Status and map data colours retain consistent meanings of their own. Pair meaningful colour with a visible label, icon, shape, or other cue, and check contrast in default and interactive states.
+
 ## Canonical tokens
 
 Runtime tokens in `frontend/src/app/globals.css` are canonical:
@@ -41,9 +64,9 @@ Runtime tokens in `frontend/src/app/globals.css` are canonical:
 - Carbon `#20231f`: primary ink, borders, dark navigation.
 - Fossil `#ebe5da`: page and filter background.
 - Limestone `#fbf8f1`: reading and card surface.
-- Iron `#9e4d37`: primary action and geological accent.
+- Iron `#9e4d37`: primary action emphasis.
 - Shale `#405149`: scientific feature panels and image framing.
-- Ochre `#d8c6a3`: labels, pagination, and supporting emphasis.
+- Ochre `#d8c6a3`: supporting emphasis for labels, pagination, and current selections.
 - Soft ink `#51554f`: secondary copy.
 
 ## Responsive contract

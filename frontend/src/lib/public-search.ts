@@ -77,7 +77,7 @@ export async function searchPublicArchive(filters: PublicSearchFilters, maximum?
       recordsUnavailable = true;
     }
   }
-  if (filters.type !== "record" && !filters.age && !filters.formation) {
+  if (filters.type === "research" && !filters.age && !filters.formation) {
     for (const { publication } of getResearchLibrary()) {
       if (!matches([publication.title, publication.abstract, publication.location, publication.authors, publication.topic].join(" "), filters.q) ||
           !matches(publication.location, filters.region)) continue;

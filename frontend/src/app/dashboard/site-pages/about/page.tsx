@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { AlignLeft, ArrowLeft, ArrowUpRight, Check, ChevronDown, Compass, Eye, EyeOff, FileText, List, Mail, Plus, Save, Send, Trash2, Users } from "lucide-react";
 import Link from "@/components/safe-link";
 import { useAuth } from "@/components/auth-provider";
@@ -9,8 +9,9 @@ import { starterAbout, type AboutContent } from "@/lib/about-content";
 import { DashboardApiError, requestAboutEditor, type AboutEditorState } from "@/lib/dashboard-api";
 import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
 import { ConfirmationDialog } from "@/components/dashboard/confirmation-dialog";
+import { EditorFeedback } from "@/components/dashboard/editor-feedback";
 import { useUnsavedChanges } from "@/components/dashboard/use-unsaved-changes";
-import buttons from "@/components/dashboard/dashboard-list.module.css";
+import controls from "@/components/dashboard/editor-controls.module.css";
 import styles from "./page.module.css";
 
 type FormRow<T> = { key: string; value: T };
@@ -69,15 +70,17 @@ function TextField({ id, error, label, value, change, multiline = false, type = 
   max?: number;
   required?: boolean;
 }) {
-  const control = { id, name: id, value, maxLength: max, required, "aria-invalid": error ? true : undefined, "aria-describedby": error ? `${id}-error` : undefined };
+  const generatedId = useId();
+  const fieldId = id ?? generatedId;
+  const control = { id: fieldId, name: id ?? label, value, maxLength: max, required, "aria-invalid": error ? true : undefined, "aria-describedby": error ? `${fieldId}-error` : undefined };
   return (
-    <label className={styles.field}>
-      <span>{label}{required ? " (required)" : ""}</span>
+    <div className={styles.field}>
+      <label htmlFor={fieldId}>{label}{required ? " (required)" : ""}</label>
       {multiline ? <textarea {...control} rows={4} onChange={(event) => change(event.target.value)} /> : (
         <input {...control} type={type} onChange={(event) => change(event.target.value)} />
       )}
-      {error && <span id={`${id}-error`} className={styles.fieldError}>{error}</span>}
-    </label>
+      {error && <span id={`${fieldId}-error`} className={styles.fieldError}>{error}</span>}
+    </div>
   );
 }
 
@@ -85,7 +88,7 @@ export default function AboutEditorPage() {
   const { user, loading } = useAuth();
   const canEdit = user?.role === "admin" || user?.role === "teacher";
   return (
-    <div className={styles.editor}>
+    <div className={styles.editor} data-dashboard-editor>
       <Link href={user?.role === "admin" ? "/dashboard/site-pages" : "/dashboard"} className={styles.back}><ArrowLeft size={18} aria-hidden="true" /> {user?.role === "admin" ? "Site pages" : "Dashboard"}</Link>
       <DashboardPageHeader title="Edit About page" icon={FileText} description="Write and preview the page before publishing it for visitors." />
       {loading ? <p role="status">Checking access…</p> : canEdit ? <AboutEditor /> : (
@@ -105,6 +108,7 @@ function AboutEditor() {
   const [invalidAttempt, setInvalidAttempt] = useState(0);
   const [error, setError] = useState<DashboardApiError | null>(null);
   const [notice, setNotice] = useState("");
+  const [failedAction, setFailedAction] = useState<AboutAction | null>(null);
   const nextRow = useRef(0);
   const summary = useRef<HTMLDivElement>(null);
   const previewHeading = useRef<HTMLHeadingElement>(null);
@@ -159,6 +163,7 @@ function AboutEditor() {
     if (!page || page.archived || pending) return;
     setError(null);
     setNotice("");
+    setFailedAction(null);
     if (action === "publish" && (!page.canPublish || changed)) return;
     if (action === "unpublish" && !page.publishedAt) return;
     if (action === "save" && validateFields(form).length > 0) {
@@ -174,6 +179,7 @@ function AboutEditor() {
       if (result.content && action !== "unpublish") setForm(createForm(result.content));
       setNotice({ save: "Draft saved. You can publish it whenever you’re ready.", publish: "About page published.", unpublish: "About page taken offline. Its content is saved." }[action]);
     } catch (cause) {
+      setFailedAction(action);
       if (cause instanceof DashboardApiError) {
         if (cause.status === 409) {
           setError(new DashboardApiError("The page changed while you were editing. Your changes are still here. Reload the latest version when you are ready to discard them.", 409, "conflict"));
@@ -203,12 +209,13 @@ function AboutEditor() {
     void submit("save");
   }
 
-  const problem = error && <div className={styles.problem} role="alert">
+  const problem = error && <EditorFeedback tone={failedAction === "publish" && page?.hasDraft && error.kind !== "conflict" ? "warning" : "error"}>
+    {failedAction === "publish" && page?.hasDraft && error.kind !== "conflict" && <strong>Draft still saved.</strong>}
     <p>{error.message}</p>
     {error.kind === "unauthorized" && <Link href="/account" target="_blank" rel="noopener">Sign in in a new tab</Link>}
-    {error.kind !== "unauthorized" && !page && <button type="button" className={buttons.button} onClick={loadLatest}>Try again</button>}
-    {error.kind === "conflict" && <button type="button" className={buttons.button} onClick={() => leaving.requestDiscard(loadLatest)}>Discard changes and reload</button>}
-  </div>;
+    {error.kind !== "unauthorized" && !page && <button type="button" className={controls.button} onClick={loadLatest}>Try again</button>}
+    {error.kind === "conflict" && <button type="button" className={controls.button} onClick={() => leaving.requestDiscard(loadLatest)}>Discard changes and reload</button>}
+  </EditorFeedback>;
 
   if (!page) return problem || <p role="status">Loading About page…</p>;
   if (page.archived) return <p role="status">The About page is archived and unavailable for editing.</p>;
@@ -218,35 +225,25 @@ function AboutEditor() {
 
   return (
     <>
-      <div className={styles.toolbar}>
+      <div className={styles.statusBar}>
         <div className={styles.state} aria-live="polite">
           <div className={styles.statusRow}>
             <span className={page.publishedAt ? styles.live : styles.status}>{page.publishedAt && <Check size={14} aria-hidden="true" />}{page.publishedAt ? "Live" : "Offline"}</span>
             <span className={changed ? styles.unsaved : styles.status}>{draftStatus}</span>
           </div>
-          <p>{changed ? "Save your changes before publishing." : page.canPublish ? "Your draft is ready to publish." : page.hasDraft ? "This draft is unavailable for publication." : page.content ? "Make a change to start a new draft." : "Save a draft to get started."}</p>
         </div>
-        <div className={styles.actions}>
-          <button ref={previewToggle} type="button" className={buttons.button} disabled={Boolean(pending)} onClick={() => {
-            if (view === "preview") previewToggle.current?.focus();
-            setView(view === "edit" ? "preview" : "edit");
-          }}>
-            {view === "edit" ? <><Eye size={18} aria-hidden="true" /> Preview changes</> : <><FileText size={18} aria-hidden="true" /> Back to editing</>}
-          </button>
-          <button type="submit" form="about-form" className={!saveDisabled && publishDisabled ? buttons.buttonPrimary : buttons.button} disabled={saveDisabled}><Save size={18} aria-hidden="true" />{pending === "save" ? "Saving…" : "Save draft"}</button>
-          <button type="button" className={publishDisabled ? buttons.button : buttons.buttonPrimary} disabled={publishDisabled} onClick={() => setConfirmation("publish")}><Send size={18} aria-hidden="true" />{pending === "publish" ? "Publishing…" : "Publish draft"}</button>
-        </div>
+        {page.publishedAt && <Link href="/about" target="_blank" rel="noopener" className={controls.quiet}>View live page <ArrowUpRight aria-hidden="true" /></Link>}
       </div>
-      {page.publishedAt && <div className={styles.liveActions}>
-        <Link href="/about" target="_blank" rel="noopener" className={buttons.buttonGhost}>View live page <ArrowUpRight size={16} aria-hidden="true" /></Link>
-        <button type="button" className={buttons.buttonGhost} disabled={Boolean(pending)} onClick={() => setConfirmation("unpublish")}><EyeOff size={18} aria-hidden="true" />{pending === "unpublish" ? "Taking offline…" : "Take offline"}</button>
-      </div>}
-      {problem}
-      <p className={styles.notice} role="status">{notice}</p>
 
       {view === "preview" && (
         <section aria-labelledby="about-preview-heading" className={styles.preview}>
-          <h2 ref={previewHeading} id="about-preview-heading" tabIndex={-1}>{changed ? "Preview of unsaved changes" : page.hasDraft ? "Draft preview" : "Page preview"}</h2>
+          <div className={styles.statusBar}>
+            <h2 ref={previewHeading} id="about-preview-heading" tabIndex={-1}>{changed ? "Preview of unsaved changes" : page.hasDraft ? "Draft preview" : "Page preview"}</h2>
+            <button type="button" className={controls.button} onClick={() => {
+              setView("edit");
+              requestAnimationFrame(() => previewToggle.current?.focus());
+            }}>Back to editing</button>
+          </div>
           <AboutArticle content={content} preview />
         </section>
       )}
@@ -256,7 +253,7 @@ function AboutEditor() {
           <ul>{issues.map(({ id, message }) => <li key={id}><a href={`#${id}`} onClick={(event) => { event.preventDefault(); focusField(id); }}>{message}</a></li>)}</ul>
         </div>}
           <fieldset disabled={Boolean(pending)} className={styles.sections}>
-            <details open>
+            <details name="about-section" open>
               <summary><AlignLeft aria-hidden="true" /> Page introduction <ChevronDown aria-hidden="true" /></summary>
               <div className={styles.fields}>
                 <TextField {...field("about-title")} label="Page title" value={form.title} change={(value) => update("title", value)} required />
@@ -264,7 +261,7 @@ function AboutEditor() {
                 <TextField label="Introduction" value={form.introduction} change={(value) => update("introduction", value)} multiline max={10000} />
               </div>
             </details>
-            <details>
+            <details name="about-section">
               <summary><List aria-hidden="true" /> Activities ({form.activities.length}) <ChevronDown aria-hidden="true" /></summary>
               <div className={styles.fields}>
                 <TextField label="Section heading" value={form.activitiesTitle} change={(value) => update("activitiesTitle", value)} />
@@ -274,16 +271,16 @@ function AboutEditor() {
                     <legend>{value.title || "New activity"}</legend>
                     <TextField {...field(`about-${key}-title`)} label="Activity title" value={value.title} required change={(title) => changeActivity(key, { title })} />
                     <TextField label="Description" value={value.description} multiline max={10000} change={(description) => changeActivity(key, { description })} />
-                    <button type="button" className={styles.remove} aria-label={`Remove ${value.title || "new activity"}`} onClick={() => setForm((previous) => ({ ...previous, activities: previous.activities.filter((row) => row.key !== key) }))}><Trash2 size={17} aria-hidden="true" /> Remove activity</button>
+                    <button type="button" className={controls.danger} aria-label={`Remove ${value.title || "new activity"}`} onClick={() => setForm((previous) => ({ ...previous, activities: previous.activities.filter((row) => row.key !== key) }))}><Trash2 aria-hidden="true" /> Remove activity</button>
                   </fieldset>
                 ))}
-                <button type="button" className={buttons.button} onClick={() => {
+                <button type="button" className={controls.button} onClick={() => {
                   const key = `new-${nextRow.current++}`;
                   setForm((previous) => ({ ...previous, activities: [...previous.activities, { key, value: { title: "", description: "" } }] }));
                 }}><Plus size={18} aria-hidden="true" /> Add activity</button>
               </div>
             </details>
-            <details>
+            <details name="about-section">
               <summary><Compass aria-hidden="true" /> Vision and closing line <ChevronDown aria-hidden="true" /></summary>
               <div className={styles.fields}>
                 <TextField label="Vision heading" value={form.visionTitle} change={(value) => update("visionTitle", value)} />
@@ -291,7 +288,7 @@ function AboutEditor() {
                 <TextField label="Closing line" value={form.closing} change={(value) => update("closing", value)} />
               </div>
             </details>
-            <details>
+            <details name="about-section">
               <summary><Users aria-hidden="true" /> Public profiles ({form.profiles.length}) <ChevronDown aria-hidden="true" /></summary>
               <div className={styles.fields}>
                 <p>List teachers or other contributors here. Email addresses and links are visible to anyone after publication.</p>
@@ -305,16 +302,16 @@ function AboutEditor() {
                       <TextField {...field(`about-${key}-email`)} label="Public email" type="email" value={value.email} max={254} change={(email) => changeProfile(key, { email })} />
                       <TextField {...field(`about-${key}-link`)} label="Profile or website link (HTTPS)" type="url" value={value.link} max={2048} change={(link) => changeProfile(key, { link })} />
                     </div>
-                    <button type="button" className={styles.remove} aria-label={`Remove ${value.name || "new profile"}`} onClick={() => setForm((previous) => ({ ...previous, profiles: previous.profiles.filter((row) => row.key !== key) }))}><Trash2 size={17} aria-hidden="true" /> Remove profile</button>
+                    <button type="button" className={controls.danger} aria-label={`Remove ${value.name || "new profile"}`} onClick={() => setForm((previous) => ({ ...previous, profiles: previous.profiles.filter((row) => row.key !== key) }))}><Trash2 aria-hidden="true" /> Remove profile</button>
                   </fieldset>
                 ))}
-                <button type="button" className={buttons.button} onClick={() => {
+                <button type="button" className={controls.button} onClick={() => {
                   const key = `new-${nextRow.current++}`;
                   setForm((previous) => ({ ...previous, profiles: [...previous.profiles, { key, value: { name: "", description: "", email: "", link: "" } }] }));
                 }}><Plus size={18} aria-hidden="true" /> Add profile</button>
               </div>
             </details>
-            <details>
+            <details name="about-section">
               <summary><Mail aria-hidden="true" /> Website contact <ChevronDown aria-hidden="true" /></summary>
               <div className={styles.fields}>
                 <TextField label="Contact heading" value={form.contactTitle} change={(value) => update("contactTitle", value)} />
@@ -323,10 +320,27 @@ function AboutEditor() {
               </div>
             </details>
           </fieldset>
-        <div className={styles.mobileSave}>
-          <button type="submit" className={buttons.buttonPrimary} disabled={saveDisabled}><Save size={18} aria-hidden="true" />{pending === "save" ? "Saving…" : "Save draft"}</button>
-        </div>
       </form>
+      <div className={controls.footer}>
+        <div className={controls.actions}>
+          <button type="submit" form="about-form" className={publishDisabled || !saveDisabled ? controls.primary : controls.button} disabled={saveDisabled}>
+            <Save aria-hidden="true" />{pending === "save" ? "Saving…" : "Save draft"}
+          </button>
+          <button ref={previewToggle} type="button" className={controls.button} disabled={Boolean(pending)} onClick={() => setView(view === "edit" ? "preview" : "edit")}>
+            {view === "edit" ? <><Eye aria-hidden="true" /> Preview changes</> : <><FileText aria-hidden="true" /> Back to editing</>}
+          </button>
+          {page.canPublish && <button type="button" className={publishDisabled ? controls.button : controls.primary} disabled={publishDisabled} onClick={() => setConfirmation("publish")}>
+            <Send aria-hidden="true" />{pending === "publish" ? "Publishing…" : "Publish draft"}
+          </button>}
+          {page.publishedAt && <button type="button" className={controls.danger} disabled={Boolean(pending)} onClick={() => setConfirmation("unpublish")}>
+            <EyeOff aria-hidden="true" />{pending === "unpublish" ? "Taking offline…" : "Take offline"}
+          </button>}
+        </div>
+        {page.hasDraft && !page.canPublish && <p className={styles.help}>This draft is unavailable for publication.</p>}
+        {changed && page.canPublish && <p className={styles.help}>Save your changes before publishing.</p>}
+        {problem}
+        {notice && <EditorFeedback tone="success">{notice}</EditorFeedback>}
+      </div>
       {confirmation && <ConfirmationDialog
         title={confirmation === "publish" ? "Publish the About page?" : "Take the About page offline?"}
         message={confirmation === "publish" ? "Visitors will see this saved draft as the new About page." : "Visitors will no longer see this page. Its content stays saved for editing and republishing."}

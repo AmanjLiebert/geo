@@ -1,3 +1,5 @@
+import { cache } from "react";
+
 const PUBLIC_API_PREFIX = "/api/v1/public/scientific";
 const PUBLIC_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const PUBLIC_ID =
@@ -7,6 +9,7 @@ export class PublicScientificApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    readonly legacyRecordApi?: "list" | "lookup",
   ) {
     super(message);
     this.name = "PublicScientificApiError";
@@ -292,9 +295,22 @@ async function request(path: string): Promise<unknown> {
     throw new PublicScientificApiError("Published collection data is unavailable.", 503);
   }
   if (!response.ok) {
+    let legacyRecordApi: "list" | "lookup" | undefined;
+    if (response.status === 400 && path.startsWith(`${PUBLIC_API_PREFIX}/records`)) {
+      const problem: unknown = await response.json().catch(() => null);
+      const detail = isObject(problem) ? problem.detail : undefined;
+      if (typeof detail === "string") {
+        if (path.startsWith(`${PUBLIC_API_PREFIX}/records?`) && /\bproperty (q|type|scope|include) should not exist\b/.test(detail)) {
+          legacyRecordApi = "list";
+        } else if (path.startsWith(`${PUBLIC_API_PREFIX}/records/by-slug?`) && detail === "Validation failed (uuid is expected)") {
+          legacyRecordApi = "lookup";
+        }
+      }
+    }
     throw new PublicScientificApiError(
       response.status === 404 ? "Published content was not found." : "Published collection data is unavailable.",
       response.status,
+      legacyRecordApi,
     );
   }
   try {
@@ -321,7 +337,44 @@ export async function listPublicCategories(): Promise<PublicCategory[]> {
 }
 
 export async function listRecentPublicRecords(): Promise<PublicRecordSummary[]> {
-  return listPublicRecords(undefined, { maximum: 6 });
+  return listPublicRecords(undefined, { maximum: 10 });
+}
+
+export async function listPublicRecordPage(
+  category: string,
+  { limit, offset, query, type, direct, includeTypes }: {
+    limit: number;
+    offset: number;
+    query?: string;
+    type?: string;
+    direct?: boolean;
+    includeTypes?: boolean;
+  },
+): Promise<PublicList<PublicRecordSummary> & { recordTypes: string[] }> {
+  const params = new URLSearchParams({ category, limit: String(limit), offset: String(offset), locale: "en" });
+  if (query) params.set("q", query);
+  if (type) params.set("type", type);
+  if (direct) params.set("scope", "direct");
+  if (includeTypes) params.set("include", "types");
+  const value = await request(`${PUBLIC_API_PREFIX}/records?${params}`).catch(async (error: unknown) => {
+    if (!(error instanceof PublicScientificApiError) || error.legacyRecordApi !== "list") throw error;
+    const published = (await listPublicRecords(category))
+      .filter((record) => !direct || record.category.slug === category);
+    const filtered = published.filter((record) => (!type || record.recordType === type) && matchesPublicSummary(record, query));
+    return {
+      items: filtered.slice(offset, offset + limit),
+      total: filtered.length,
+      limit,
+      offset,
+      ...(includeTypes && { recordTypes: [...new Set(published.map((record) => record.recordType))].sort() }),
+    };
+  });
+  const page = validateList(value, isPublicRecordSummary);
+  const types = isObject(value) ? value.recordTypes : undefined;
+  if (includeTypes && (!Array.isArray(types) || !types.every((type) => typeof type === "string"))) {
+    throw new PublicScientificApiError("Published collection data is unavailable.", 502);
+  }
+  return { ...page, recordTypes: includeTypes ? types as string[] : [] };
 }
 
 export async function listPublicRecords(
@@ -342,7 +395,13 @@ export async function listPublicRecords(
     });
     if (category) params.set("category", category);
     if (query) params.set("q", query);
-    const value = await request(`${PUBLIC_API_PREFIX}/records?${params}`);
+    let value: unknown;
+    try {
+      value = await request(`${PUBLIC_API_PREFIX}/records?${params}`);
+    } catch (error) {
+      if (!query || !(error instanceof PublicScientificApiError) || error.legacyRecordApi !== "list") throw error;
+      return (await listPublicRecords(category)).filter((record) => matchesPublicSummary(record, query)).slice(0, maximum);
+    }
     const page = validateList(value, isPublicRecordSummary);
     items.push(...page.items);
     total = page.total;
@@ -352,6 +411,12 @@ export async function listPublicRecords(
     }
   } while (offset < total && items.length < maximum);
   return items.slice(0, maximum);
+}
+
+function matchesPublicSummary(record: PublicRecordSummary, query?: string) {
+  if (!query) return true;
+  return [record.title, record.summary, record.category.name, record.recordType].filter(Boolean).join(" ")
+    .toLocaleLowerCase("en").includes(query.toLocaleLowerCase("en"));
 }
 
 export async function getPublicRecord(publicId: string): Promise<PublicRecordDetail> {
@@ -366,6 +431,23 @@ export async function getPublicRecord(publicId: string): Promise<PublicRecordDet
   }
   return value;
 }
+
+export const getPublicRecordBySlug = cache(async (category: string, slug: string): Promise<PublicRecordDetail> => {
+  if (category.length > 120 || slug.length > 160 || !PUBLIC_SLUG.test(category) || !PUBLIC_SLUG.test(slug)) {
+    throw new PublicScientificApiError("Published content was not found.", 404);
+  }
+  const params = new URLSearchParams({ locale: "en", category, slug });
+  const value = await request(`${PUBLIC_API_PREFIX}/records/by-slug?${params}`).catch(async (error: unknown) => {
+    if (!(error instanceof PublicScientificApiError) || error.legacyRecordApi !== "lookup") throw error;
+    const record = (await listPublicRecords(category)).find((entry) => (entry.slug ?? entry.publicId) === slug);
+    if (!record) throw new PublicScientificApiError("Published content was not found.", 404);
+    return getPublicRecord(record.publicId);
+  });
+  if (!isPublicRecordDetail(value)) {
+    throw new PublicScientificApiError("Published collection data is unavailable.", 502);
+  }
+  return value;
+});
 
 export const publicScientificValidators = {
   category: isPublicCategory,

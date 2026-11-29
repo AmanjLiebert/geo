@@ -3,19 +3,7 @@
 import Image from "next/image";
 import Link from "@/components/safe-link";
 import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, BookOpenText, ChevronDown, ChevronLeft, ChevronRight, FileText, Search, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { ArrowLeft, ArrowRight, BookOpenText, ChevronLeft, ChevronRight, FileText, Search } from "lucide-react";
 import type { ResearchEntry } from "@/content/research-library";
 import { parseResearchView, researchHref, type ResearchView } from "@/lib/research-view";
 import styles from "./research-browser.module.css";
@@ -37,115 +25,66 @@ function References({ entry }: { entry: ResearchEntry }) {
 }
 
 function Library({ entries, view, navigate }: { entries: ResearchEntry[]; view: ResearchView; navigate: Navigate }) {
-  const [draft, setDraft] = useState(view.q);
-  const [searchOpen, setSearchOpen] = useState(Boolean(view.q));
   const types = Array.from(new Set(entries.map(({ publication }) => publication.type)));
   const query = view.q.toLocaleLowerCase().trim();
-  const filtered = entries.filter(({ publication: p }) => (!view.type || p.type === view.type) && `${p.title} ${p.authors} ${p.topic} ${p.location} ${p.abstract}`.toLocaleLowerCase().includes(query));
+  const filtered = entries.filter(({ publication }) =>
+    (!view.type || publication.type === view.type) &&
+    `${publication.title} ${publication.authors} ${publication.topic} ${publication.location} ${publication.abstract}`.toLocaleLowerCase().includes(query)
+  );
+  const hasFilters = Boolean(view.q || view.type);
+
   return <>
     <header className={styles.libraryHeader}>
-      <div className={styles.mastheadIdentity}><span className={styles.mastheadMark}><BookOpenText aria-hidden="true" /></span><div className={styles.mastheadTitle}><p>Research library</p><h1 tabIndex={-1} id="research-heading">Research</h1></div></div>
-      <p className={styles.mastheadDescription}>Regional studies, field methods and public-geoscience notes prepared for review.</p>
-      <dl className={styles.libraryStamp}><div><dt>Edition</dt><dd>2026</dd></div><div><dt>Papers</dt><dd>{String(entries.length).padStart(2, "0")}</dd></div></dl>
-    </header>
-    <section aria-label="Find publications" className={styles.tools}>
-      <div><span className={styles.eyebrow}>Current publications</span><strong>{filtered.length} available</strong></div>
-      <div className={styles.toolActions}>
-        <DropdownMenu open={searchOpen} onOpenChange={setSearchOpen}>
-          <DropdownMenuTrigger
-            render={
-              <Button
-                variant="outline"
-                data-ui-action="filter"
-                className={styles.typeFilterTrigger}
-                data-active={Boolean(view.q)}
-                aria-label="Search publications"
-              />
-            }
-          >
-            <Search aria-hidden="true" />
-            <span>Search</span>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className={styles.searchPopover}>
-            <form id="research-search-form" className={styles.searchPopoverForm} onSubmit={(event) => { event.preventDefault(); navigate({ ...view, q: draft.trim() }); setSearchOpen(false); }}>
-              <label className={styles.search}>
-                <Search aria-hidden="true" />
-                <span className="sr-only">Search publications by title, author or topic</span>
-                <input
-                  autoFocus
-                  value={draft}
-                  onChange={(event) => setDraft(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key !== "Escape") event.stopPropagation();
-                  }}
-                  placeholder="Title, author or topic"
-                />
-              </label>
-              <div className={styles.searchPopoverActions}>
-                <button data-ui-action="primary" className={styles.action} type="submit">Apply</button>
-                {view.q && <button data-ui-action="secondary" className={styles.action} type="button" onClick={() => { setDraft(""); navigate({ ...view, q: "" }); setSearchOpen(false); }}>Clear</button>}
-              </div>
-            </form>
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button
-                variant="outline"
-                data-ui-action="filter"
-                className={styles.typeFilterTrigger}
-                data-active={Boolean(view.type)}
-                aria-label="Publication type filter"
-              />
-            }
-          >
-            <FileText aria-hidden="true" />
-            <span className={styles.typeFilterLabelFull}>{view.type || "All publication types"}</span>
-            <span className={styles.typeFilterLabelCompact}>{view.type || "All types"}</span>
-            <ChevronDown aria-hidden="true" className={styles.filterChevron} />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>Publication type</DropdownMenuLabel>
-              <DropdownMenuRadioGroup
-                value={view.type || ""}
-                onValueChange={(val: string) => navigate({ ...view, type: val })}
-              >
-                <DropdownMenuRadioItem value="">
-                  All publication types
-                </DropdownMenuRadioItem>
-                <DropdownMenuSeparator />
-                {types.map((type) => (
-                  <DropdownMenuRadioItem key={type} value={type}>
-                    {type}
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuGroup>
-            {view.type && (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  variant="destructive"
-                  onClick={() => navigate({ ...view, type: "" })}
-                >
-                  <X aria-hidden="true" /> Reset filter
-                </DropdownMenuItem>
-              </>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
+      <span className={styles.mastheadMark}><BookOpenText aria-hidden="true" /></span>
+      <div>
+        <h1 tabIndex={-1} id="research-heading">Research</h1>
+        <p>Regional studies, field methods and public-geoscience notes.</p>
       </div>
-    </section>
-    <div className={styles.resultLine} aria-live="polite"><p>{view.q ? `${filtered.length} matching “${view.q}”` : view.type ? `${filtered.length} ${view.type}` : "Browse the complete 2026 showcase edition"}</p>{(view.q || view.type) && <button data-ui-action="secondary" className={styles.action} onClick={() => { setDraft(""); navigate({ ...view, q: "", type: "" }); }}><X aria-hidden="true" /> Reset</button>}<span>Teacher review edition</span></div>
-    <div className={styles.publications}>{filtered.map(({ publication: p, document }, index) => <article className={styles.publication} key={p.slug}>
-      <div className={styles.paperLabel}><FileText aria-hidden="true" /><span>{p.type}</span><strong>{p.year}</strong></div>
-      <div className={styles.publicationBody}><p className={styles.topic}>{p.topic}</p><h2>{p.title}</h2><p className={styles.authors}>{p.authors}</p><div className={styles.abstract}><span className={styles.eyebrow}>Abstract</span><p>{p.abstract}</p></div><dl className={styles.cardFacts}><div><dt>Study area</dt><dd>{p.location}</dd></div><div><dt>Reading</dt><dd>{document.readingTime}</dd></div></dl></div>
-      <footer><span className={styles.edition}>Showcase / {String(index + 1).padStart(2, "0")}</span><Action action="primary" id={`publication-${p.slug}`} view={{ ...view, slug: p.slug, mode: "detail", section: 0, pdf: false }} navigate={navigate}>Open publication <ArrowRight aria-hidden="true" /></Action></footer>
-    </article>)}</div>
+    </header>
+    <p className={styles.showcaseNote}><strong>Showcase edition</strong> · These sample publications are for teacher feedback and have yet to be peer reviewed.</p>
+    <form className={styles.tools} aria-label="Find publications" action="/research" onSubmit={(event) => {
+      event.preventDefault();
+      const data = new FormData(event.currentTarget);
+      navigate({ ...view, q: String(data.get("q") ?? "").trim(), type: String(data.get("type") ?? "") });
+    }}>
+      <label className={styles.searchField}>Search publications
+        <span className={styles.search}><Search aria-hidden="true" />
+          <input name="q" type="search" autoComplete="off" defaultValue={view.q} placeholder="Title, author or topic…" />
+        </span>
+      </label>
+      <label>Publication type
+        <select name="type" defaultValue={view.type}>
+          <option value="">All types</option>
+          {types.map((type) => <option key={type}>{type}</option>)}
+        </select>
+      </label>
+      <button type="submit" data-ui-action="primary">Apply filters</button>
+    </form>
+    <div className={styles.resultLine}>
+      <p role="status">{filtered.length} {filtered.length === 1 ? "publication" : "publications"}{view.q && ` matching “${view.q}”`}</p>
+      {hasFilters && <Action view={{ ...view, q: "", type: "" }} navigate={navigate}>Clear filters</Action>}
+    </div>
+    <div className={styles.publications}>{filtered.map(({ publication, document }) => (
+      <article className={styles.publication} key={publication.slug}>
+        <div className={styles.paperLabel}><FileText aria-hidden="true" /><span>{publication.type}</span><strong>{publication.year}</strong></div>
+        <div className={styles.publicationBody}>
+          <p className={styles.topic}>{publication.topic}</p>
+          <h2>{publication.title}</h2>
+          <p className={styles.authors}>{publication.authors}</p>
+          <div className={styles.abstract}><p>{publication.abstract}</p></div>
+          <dl className={styles.cardFacts}>
+            <div><dt>Study area</dt><dd>{publication.location}</dd></div>
+            <div><dt>Reading</dt><dd>{document.readingTime}</dd></div>
+          </dl>
+        </div>
+        <footer>
+          <Action action="primary" id={`publication-${publication.slug}`} view={{ ...view, slug: publication.slug, mode: "detail", section: 0, pdf: false }} navigate={navigate}>
+            Open publication <ArrowRight aria-hidden="true" />
+          </Action>
+        </footer>
+      </article>
+    ))}</div>
     {!filtered.length && <div className={styles.empty}><Search aria-hidden="true" /><h2>No publications found</h2><p>Try another title, author or topic, or clear the selected publication type.</p></div>}
-    <p className={styles.disclosure}>These sample publications are editorial mock content for teacher feedback, not peer-reviewed research.</p>
   </>;
 }
 
@@ -212,8 +151,7 @@ export function ResearchBrowser({ entries, initialView }: { entries: ResearchEnt
       requestAnimationFrame(() => { document.getElementById(next.mode === "library" && previous.slug ? `publication-${previous.slug}` : "research-heading")?.focus({ preventScroll: true }); window.scrollTo({ top: scrollPositions.current.get(researchHref(next)) ?? 0, behavior: "instant" }); });
     };
     const key = (event: KeyboardEvent) => {
-      const isMenu = event.target instanceof HTMLElement && event.target.closest('[role="menu"], [role="menuitem"], [data-slot^="dropdown-menu"]');
-      if (event.key !== "Escape" || event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement || isMenu) return;
+      if (event.key !== "Escape" || event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return;
       if (viewRef.current.pdf) navigate({ ...viewRef.current, pdf: false }, true);
       else close();
     };
