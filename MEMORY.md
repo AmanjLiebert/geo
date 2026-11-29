@@ -6,12 +6,14 @@ This file is the small, durable index for delegated work. It is not a combined p
 
 | Field | Value |
 | --- | --- |
-| Task | Improve dashboard usability |
-| Task folder | `docs/agent-work/dashboard-workflow-redesign/` |
+| Task | Public privacy and account transparency |
+| Task folder | `docs/agent-work/public-privacy-checklist/` |
 | Status | `IMPLEMENTED_AWAITING_REVIEW` |
 | Implementer | Codex |
 | Reviewer | Independent review pending |
-| Plan gate | Independently verify the teacher and admin workflows, keyboard navigation, and the About publication guard against the existing API. |
+| Plan gate | Confirm the operator, monitored privacy contact, retention, and deployed browser storage. Independently verify the account consent and policy flows before release. |
+
+The previous dashboard usability changes remain `IMPLEMENTED_AWAITING_REVIEW` in `docs/agent-work/dashboard-workflow-redesign/`.
 
 The public and dashboard usability audit fixes remain `IMPLEMENTED_AWAITING_REVIEW` in `docs/agent-work/ui-usability-audit-fixes/`. Their gate covers public-search eligibility, category publication and draft recovery, and the corrected UI flows.
 
