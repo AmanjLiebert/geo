@@ -110,19 +110,25 @@ export function RecordCategoryNav({
         : null
     : null;
   const levelNodes = openNode ? openNode.children : tree;
-  const levelHeading = openNode
+  const heading = openNode
     ? `Subcategories of ${openNode.name}`
-    : "Top-level categories";
+    : "Browse by Category";
 
   return (
     <section className={styles.root} aria-label="Filter records by category">
       <div className={styles.navigator}>
         <div className={styles.navHeading}>
-          <span className={styles.stepMark} aria-hidden="true">1</span>
-          <div>
-            <h2>{openNode ? `Choose a ${openNode.name} category` : "Choose a category"}</h2>
-            <p>{openNode ? "Select one below, or use the path to go back." : "Select the picture and name you recognize."}</p>
-          </div>
+          <h2>{heading}</h2>
+          {!loading && !error && !selectedNode && (
+            <button data-ui-action="secondary"
+              type="button"
+              className={styles.showAllButton}
+              onClick={onShowAll}
+            >
+              <Files size={18} aria-hidden="true" />
+              <strong>View all records</strong>
+            </button>
+          )}
         </div>
 
         {selectedNode && (
@@ -167,7 +173,7 @@ export function RecordCategoryNav({
         {selectedSlug && !selectedExists && (
           <div className={styles.notice}>
             <p>Selected category is not in the current category list.</p>
-            <button
+            <button data-ui-action="secondary"
               type="button"
               className={styles.resetButton}
               onClick={() => onSelect(null)}
@@ -188,7 +194,7 @@ export function RecordCategoryNav({
             <p>Category browsing is temporarily unavailable.</p>
             <p>You can still search and filter records by status.</p>
             {onRetry && (
-              <button
+              <button data-ui-action="secondary"
                 type="button"
                 className={styles.retryButton}
                 onClick={onRetry}
@@ -207,60 +213,46 @@ export function RecordCategoryNav({
         )}
 
         {!loading && !error && levelNodes.length > 0 && (
-          <div className={styles.level}>
-            <h3 className={styles.levelHeading}>{levelHeading}</h3>
-            <ul className={styles.levelList}>
-              {levelNodes.map((node) => {
-                const isSelected = selectedSlug === node.slug;
-                const hasChildren = node.children.length > 0;
-                return (
-                  <li key={node.slug}>
-                    <button
-                      type="button"
-                      className={
-                        isSelected
-                          ? `${styles.categoryButton} ${styles.categoryButtonSelected}`
-                          : styles.categoryButton
-                      }
-                      aria-current={isSelected ? "true" : undefined}
-                      onClick={() => onSelect(node.slug)}
-                    >
-                      <RecordCategoryVisual
-                        stableKey={node.stableKey}
-                        imageMediaAssetId={node.imageMediaAssetId}
-                      />
-                      <span className={styles.categoryText}>
-                        <span className={styles.categoryName}>{node.name}</span>
-                        <span className={styles.categoryMeta}>
-                          {hasChildren
-                            ? `${node.children.length} choices`
-                            : "Records"}
-                        </span>
+          <ul className={styles.levelList}>
+            {levelNodes.map((node) => {
+              const isSelected = selectedSlug === node.slug;
+              const hasChildren = node.children.length > 0;
+              return (
+                <li key={node.slug}>
+                  <button
+                    type="button"
+                    className={
+                      isSelected
+                        ? `${styles.categoryButton} ${styles.categoryButtonSelected}`
+                        : styles.categoryButton
+                    }
+                    aria-current={isSelected ? "true" : undefined}
+                    onClick={() => onSelect(node.slug)}
+                  >
+                    <RecordCategoryVisual
+                      stableKey={node.stableKey}
+                      imageMediaAssetId={node.imageMediaAssetId}
+                    />
+                    <span className={styles.categoryText}>
+                      <span className={styles.categoryName}>{node.name}</span>
+                      <span className={styles.categoryMeta}>
+                        {hasChildren
+                          ? `${node.children.length} ${node.children.length === 1 ? "subcategory" : "subcategories"}`
+                          : "Records"}
                       </span>
-                      {hasChildren && (
-                        <ChevronRight
-                          size={16}
-                          aria-hidden="true"
-                          className={styles.chevron}
-                        />
-                      )}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        )}
-
-        {!loading && !error && !selectedNode && (
-          <button
-            type="button"
-            className={styles.showAllButton}
-            onClick={onShowAll}
-          >
-            <Files size={18} aria-hidden="true" />
-            <strong>View all records</strong>
-          </button>
+                    </span>
+                    {hasChildren && (
+                      <ChevronRight
+                        size={16}
+                        aria-hidden="true"
+                        className={styles.chevron}
+                      />
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
         )}
       </div>
     </section>

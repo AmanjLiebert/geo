@@ -52,6 +52,12 @@ const SCIENTIFIC_SECTION: NavSection = {
       description: "Organize geological categories and subcategories.",
     },
     {
+      id: "map",
+      label: "Map",
+      href: "/dashboard/map",
+      description: "Add and manage places on the visitor map.",
+    },
+    {
       id: "research",
       label: "Research",
       href: "/dashboard/research",

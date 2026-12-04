@@ -2,11 +2,15 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { DataSource, EntityManager } from 'typeorm';
+import { RESEARCH_PDF_RIGHTS } from '../media/research-upload-policy';
+import { ResearchLibraryQueryDto, ResearchMetadataUpdateDto } from './dto/research-library.dto';
+import { ResearchMetadataDto } from './dto/research-submission.dto';
 import {
   AddContributorDto,
   AttachResearchMediaDto,
@@ -18,6 +22,7 @@ interface ResearchRow {
   id: string;
   owner_user_id: string;
   status: string;
+  published_at?: Date | null;
 }
 
 interface ResearchPublicationListRow {
@@ -32,6 +37,44 @@ interface ResearchPublicationListRow {
 interface CountRow {
   total: string;
 }
+
+export interface ManagedResearchItem {
+  id: string;
+  title: string | null;
+  summary?: string | null;
+  researchType: string | null;
+  author: string | null;
+  doi: string | null;
+  updatedAt: Date;
+  status: 'draft' | 'in_review' | 'published' | 'archived';
+  publicId: string | null;
+  canManage: boolean;
+  version: number;
+}
+
+const libraryFrom = `FROM research_publications p
+  LEFT JOIN research_submissions s ON s.publication_id = p.id
+  LEFT JOIN LATERAL (
+    SELECT locale, title, abstract FROM research_translations WHERE research_publication_id = p.id
+    ORDER BY CASE WHEN s.id IS NOT NULL AND locale = 'und' THEN 0 WHEN locale = 'en' THEN 1 ELSE 2 END, locale
+    LIMIT 1
+  ) t ON true`;
+const hasOnlineDocument = `EXISTS (
+    SELECT 1 FROM research_media rm JOIN media_assets m ON m.id=rm.media_asset_id
+    JOIN media_derivatives d ON d.media_asset_id=m.id AND d.derivative_kind='page' AND d.content_type='image/webp'
+    WHERE rm.research_publication_id=p.id AND rm.media_asset_id=s.media_asset_id AND rm.purpose='document'
+      AND m.research_upload AND m.processing_status='approved' AND m.scanner_result='clean'
+      AND m.detected_content_type='application/pdf' AND m.rights_statement=p.rights_statement AND btrim(m.rights_statement)<>''
+  )`;
+const libraryFields = `p.id, t.title, p.research_type AS "researchType", p.doi, p.status,
+  p.updated_at AS "updatedAt", a.display_name AS author,
+  CASE WHEN p.status = 'published' AND s.id IS NOT NULL AND ${hasOnlineDocument} THEN p.stable_id END AS "publicId",
+  ($2::boolean OR COALESCE(s.submitter_id, p.owner_user_id) = $1::uuid) AS "canManage",
+  COALESCE((SELECT max(r.revision) FROM research_revisions r WHERE r.research_publication_id = p.id), 0) AS version`;
+const libraryAuthor = `LEFT JOIN LATERAL (
+    SELECT id, display_name FROM research_contributors WHERE research_publication_id = p.id AND contribution_role = 'author'
+    ORDER BY position, id LIMIT 1
+  ) a ON true`;
 
 @Injectable()
 export class ResearchService {
@@ -76,6 +119,97 @@ export class ResearchService {
       limit: safeLimit,
       offset: safeOffset,
     };
+  }
+
+  async library(actorId: string, isAdmin: boolean, query: ResearchLibraryQueryDto) {
+    const limit = query.limit ?? 25;
+    const offset = query.offset ?? 0;
+    const filter = (
+      status: string,
+      q: string,
+    ) => `WHERE (CASE WHEN ${status} = 'active' THEN p.status <> 'archived' ELSE p.status::text = ${status} END)
+      AND (${q} = '' OR strpos(lower(concat_ws(' ', t.title, p.research_type, p.doi)), lower(${q})) > 0
+        OR EXISTS (SELECT 1 FROM research_contributors c WHERE c.research_publication_id = p.id
+          AND strpos(lower(c.display_name), lower(${q})) > 0))`;
+    const order =
+      query.sort === 'title' ? 'lower(t.title) ASC NULLS LAST, p.id' : 'p.updated_at DESC, p.id';
+    const rows = await this.dataSource.query<ManagedResearchItem[]>(
+      `SELECT ${libraryFields} ${libraryFrom} ${libraryAuthor} ${filter('$3', '$4')} ORDER BY ${order} LIMIT $5 OFFSET $6`,
+      [actorId, isAdmin, query.status, query.q, limit, offset],
+    );
+    const [count] = await this.dataSource.query<CountRow[]>(
+      `SELECT count(*)::text AS total ${libraryFrom} ${filter('$1', '$2')}`,
+      [query.status, query.q],
+    );
+    return { items: rows, total: Number(count?.total ?? 0), limit, offset };
+  }
+
+  async managedItem(actorId: string, isAdmin: boolean, id: string) {
+    const [row] = await this.dataSource.query<ManagedResearchItem[]>(
+      `SELECT ${libraryFields}, t.abstract AS summary ${libraryFrom} ${libraryAuthor} WHERE p.id = $3`,
+      [actorId, isAdmin, id],
+    );
+    if (!row) throw new NotFoundException('Research publication not found.');
+    return row;
+  }
+
+  async updateMetadata(
+    actorId: string,
+    isAdmin: boolean,
+    id: string,
+    input: ResearchMetadataUpdateDto,
+  ) {
+    await this.dataSource.transaction(async (manager) => {
+      const row = await this.lockManaged(manager, actorId, isAdmin, id, input.version);
+      if (row.status === 'archived')
+        throw new ConflictException('Restore this publication before editing its details.');
+      const [existing] = await manager.query<
+        Array<{
+          locale: string | null;
+          title: string | null;
+          summary: string | null;
+          authorId: string | null;
+        }>
+      >(
+        `SELECT t.locale, t.title, t.abstract AS summary, a.id AS "authorId" ${libraryFrom} ${libraryAuthor} WHERE p.id = $1`,
+        [id],
+      );
+      const summary =
+        input.summary === undefined ? (existing?.summary ?? null) : input.summary || null;
+      if (existing?.locale && (existing.title !== input.title || existing.summary !== summary)) {
+        await manager.query(
+          `UPDATE research_translations SET title=$3, abstract=$4, updated_at=now(),
+            status=CASE WHEN status='published' THEN status ELSE 'draft' END,
+            reviewer_user_id=CASE WHEN status='published' THEN reviewer_user_id ELSE NULL END
+           WHERE research_publication_id=$1 AND locale=$2`,
+          [id, existing.locale, input.title, summary],
+        );
+      } else if (!existing?.locale) {
+        await manager.query(
+          `INSERT INTO research_translations (research_publication_id, locale, title, translator_user_id, abstract)
+           VALUES ($1,'und',$2,$3,$4)`,
+          [id, input.title, actorId, summary],
+        );
+      }
+      if (existing?.authorId) {
+        await manager.query(`UPDATE research_contributors SET display_name=$2 WHERE id=$1`, [
+          existing.authorId,
+          input.author,
+        ]);
+      } else {
+        await manager.query(
+          `INSERT INTO research_contributors (id, research_publication_id, display_name, contribution_role)
+           VALUES ($1,$2,$3,'author')`,
+          [randomUUID(), id, input.author],
+        );
+      }
+      await manager.query(
+        `UPDATE research_publications SET research_type=$2, updated_at=now() WHERE id=$1`,
+        [id, input.researchType],
+      );
+      await this.revision(manager, id, actorId, 'research.metadata-updated');
+    });
+    return this.managedItem(actorId, isAdmin, id);
   }
 
   async get(id: string) {
@@ -179,7 +313,7 @@ export class ResearchService {
   async attachMedia(actorUserId: string, id: string, input: AttachResearchMediaDto) {
     await this.assertEditable(id);
     const media = await this.dataSource.query(
-      `SELECT id FROM media_assets WHERE id = $1 AND owner_user_id = $2 AND processing_status NOT IN ('rejected','archived')`,
+      `SELECT id FROM media_assets WHERE id = $1 AND owner_user_id = $2 AND NOT map_upload AND NOT research_upload AND processing_status NOT IN ('rejected','archived')`,
       [input.mediaAssetId, actorUserId],
     );
     if (!media[0]) throw new NotFoundException('Media asset not found.');
@@ -231,16 +365,92 @@ export class ResearchService {
     return this.get(id);
   }
 
-  async archive(actorUserId: string, id: string) {
+  async archive(actorUserId: string, id: string, isAdmin = false, version?: number) {
     await this.dataSource.transaction(async (manager) => {
-      await this.lock(manager, id);
+      const row = await this.lockManaged(manager, actorUserId, isAdmin, id, version);
+      if (row.status === 'archived') return;
       await manager.query(
         `UPDATE research_publications SET status='archived', updated_at=now() WHERE id=$1`,
         [id],
       );
-      await this.revision(manager, id, actorUserId, 'research.archived');
+      await this.revision(manager, id, actorUserId, 'research.archived', row.status);
     });
     return this.get(id);
+  }
+
+  async restore(actorId: string, isAdmin: boolean, id: string, version?: number) {
+    await this.dataSource.transaction(async (manager) => {
+      const row = await this.lockManaged(manager, actorId, isAdmin, id, version);
+      if (row.status !== 'archived')
+        throw new ConflictException('Only archived research can be restored.');
+      const [history] = await manager.query<Array<{ status: string }>>(
+        `SELECT COALESCE(snapshot->>'archivedFrom', snapshot->'publication'->>'status') AS status
+         FROM research_revisions WHERE research_publication_id=$1
+           AND COALESCE(snapshot->>'archivedFrom', snapshot->'publication'->>'status') IN ('draft','in_review','published')
+         ORDER BY revision DESC LIMIT 1`,
+        [id],
+      );
+      const status = history?.status ?? (row.published_at ? 'published' : 'draft');
+      if (status === 'published') {
+        const [check] = await manager.query<Array<{ ready: boolean }>>(
+          `SELECT p.reviewed_by_user_id IS NOT NULL
+            AND EXISTS (SELECT 1 FROM research_translations t WHERE t.research_publication_id=p.id AND t.status='published' AND t.reviewer_user_id IS NOT NULL)
+            AND EXISTS (SELECT 1 FROM research_contributors c WHERE c.research_publication_id=p.id)
+            AND NOT EXISTS (SELECT 1 FROM research_media rm JOIN media_assets m ON m.id=rm.media_asset_id
+                            WHERE rm.research_publication_id=p.id AND m.processing_status<>'approved')
+            AND (s.id IS NULL OR ${hasOnlineDocument}) AS ready
+           FROM research_publications p LEFT JOIN research_submissions s ON s.publication_id=p.id WHERE p.id=$1`,
+          [id],
+        );
+        if (!check?.ready)
+          throw new ConflictException(
+            'The publication no longer meets the requirements for public reading.',
+          );
+      }
+      await manager.query(
+        `UPDATE research_publications SET status=$2, updated_at=now() WHERE id=$1`,
+        [id, status],
+      );
+      await this.revision(manager, id, actorId, 'research.restored');
+    });
+    return this.managedItem(actorId, isAdmin, id);
+  }
+
+  async publishApprovedSubmission(
+    manager: EntityManager,
+    reviewerId: string,
+    mediaAssetId: string,
+    input: ResearchMetadataDto,
+  ) {
+    const id = randomUUID();
+    const publicId = randomUUID();
+    await manager.query(
+      `INSERT INTO research_publications (id, stable_id, slug, owner_user_id, research_type, rights_statement)
+       VALUES ($1,$2,$2::uuid::text,$3,$4,$5)`,
+      [id, publicId, reviewerId, input.researchType, RESEARCH_PDF_RIGHTS],
+    );
+    await manager.query(
+      `INSERT INTO research_translations (research_publication_id, locale, title, status, reviewer_user_id, abstract)
+       VALUES ($1,'und',$2,'published',$3,$4)`,
+      [id, input.title, reviewerId, input.summary || null],
+    );
+    await manager.query(
+      `INSERT INTO research_contributors (id, research_publication_id, display_name, contribution_role)
+       VALUES ($1,$2,$3,'author')`,
+      [randomUUID(), id, input.author],
+    );
+    await manager.query(
+      `INSERT INTO research_media (research_publication_id, media_asset_id, purpose)
+       VALUES ($1,$2,'document')`,
+      [id, mediaAssetId],
+    );
+    await manager.query(
+      `UPDATE research_publications SET status = 'published', reviewed_by_user_id = $2,
+        published_at = now(), updated_at = now() WHERE id = $1`,
+      [id, reviewerId],
+    );
+    await this.revision(manager, id, reviewerId, 'research.submission-approved');
+    return { id, publicId };
   }
 
   private async publicationIssues(id: string) {
@@ -292,22 +502,54 @@ export class ResearchService {
     return rows[0];
   }
 
+  private async lockManaged(
+    manager: EntityManager,
+    actorId: string,
+    isAdmin: boolean,
+    id: string,
+    version?: number,
+  ) {
+    const row = await this.lock(manager, id);
+    const [access] = await manager.query<Array<{ owner: string; version: number }>>(
+      `SELECT COALESCE(s.submitter_id, p.owner_user_id) AS owner,
+        COALESCE((SELECT max(revision) FROM research_revisions WHERE research_publication_id=p.id), 0) AS version
+       FROM research_publications p LEFT JOIN research_submissions s ON s.publication_id=p.id WHERE p.id=$1`,
+      [id],
+    );
+    if (!isAdmin && access?.owner !== actorId)
+      throw new ForbiddenException(
+        'Only the owner or an administrator can manage this publication.',
+      );
+    if (version !== undefined && version !== access?.version)
+      throw new ConflictException(
+        'This publication changed. Reload it before making further changes.',
+      );
+    return row;
+  }
+
   private async lock(manager: EntityManager, id: string): Promise<ResearchRow> {
     const rows = (await manager.query(
-      `SELECT id, owner_user_id, status FROM research_publications WHERE id=$1 FOR UPDATE`,
+      `SELECT id, owner_user_id, status, published_at FROM research_publications WHERE id=$1 FOR UPDATE`,
       [id],
     )) as unknown as ResearchRow[];
     if (!rows[0]) throw new NotFoundException('Research publication not found.');
     return rows[0];
   }
 
-  private async revision(manager: EntityManager, id: string, actorUserId: string, reason: string) {
+  private async revision(
+    manager: EntityManager,
+    id: string,
+    actorUserId: string,
+    reason: string,
+    archivedFrom?: string,
+  ) {
     await manager.query(
       `INSERT INTO research_revisions (research_publication_id, revision, snapshot, reason, actor_user_id)
        SELECT p.id, COALESCE((SELECT max(revision)+1 FROM research_revisions WHERE research_publication_id=p.id),1),
-         jsonb_build_object('publication',to_jsonb(p),'translations',COALESCE((SELECT jsonb_agg(t) FROM research_translations t WHERE t.research_publication_id=p.id),'[]'::jsonb),'contributors',COALESCE((SELECT jsonb_agg(c) FROM research_contributors c WHERE c.research_publication_id=p.id),'[]'::jsonb)),
+         jsonb_build_object('publication',to_jsonb(p),'translations',COALESCE((SELECT jsonb_agg(t) FROM research_translations t WHERE t.research_publication_id=p.id),'[]'::jsonb),'contributors',COALESCE((SELECT jsonb_agg(c) FROM research_contributors c WHERE c.research_publication_id=p.id),'[]'::jsonb))
+           || CASE WHEN $4::text IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('archivedFrom',$4::text) END,
          $2,$3 FROM research_publications p WHERE p.id=$1`,
-      [id, reason, actorUserId],
+      [id, reason, actorUserId, archivedFrom ?? null],
     );
   }
 }

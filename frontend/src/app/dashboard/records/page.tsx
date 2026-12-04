@@ -21,7 +21,6 @@ import {
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "@/components/safe-link";
 import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
-import listStyles from "@/components/dashboard/dashboard-list.module.css";
 import {
   calculatePagination,
   formatDate,
@@ -298,9 +297,9 @@ function RecordsContent() {
   );
 
   return (
-    <div className={styles.page}>
-      <DashboardPageHeader icon={FileText} title="Records" description="Search by title or category, or browse the catalogue below." action={
-        <Link href={newRecordHref} className={listStyles.buttonPrimary}><Plus size={18} aria-hidden="true" /> Add record</Link>
+    <div className={styles.page} data-dashboard-collection>
+      <DashboardPageHeader compact icon={FileText} title="Records" action={
+        <Link href={newRecordHref} data-ui-action="primary"><Plus size={18} aria-hidden="true" /> Add record</Link>
       } />
 
       <div className={styles.layout}>
@@ -319,11 +318,11 @@ function RecordsContent() {
                     name="q" type="search" placeholder="Title or category…"
                   />
                 </span>
-                <button type="submit" disabled={searchLength === 1}>
+                <button data-ui-action="primary" type="submit" disabled={searchLength === 1}>
                   Search
                 </button>
                 {state.query && (
-                  <button
+                  <button data-ui-action="utility"
                     type="button"
                     className={styles.clearButton}
                     onClick={clearSearch}
@@ -346,7 +345,7 @@ function RecordsContent() {
               </select>
             </label>
         </section>
-        {!searching && categoryPanel}
+        {!searching && state.view === "categories" && categoryPanel}
         <div className={styles.results}>
           {showRecords && (
             <div className={styles.resultBar}>
@@ -354,7 +353,7 @@ function RecordsContent() {
                 {loading ? "Loading records…" : error ? "" : summary}
               </p>
               {hasFilters && (
-                <button type="button" className={styles.clearFilters} onClick={clearFilters}>
+                <button data-ui-action="secondary" type="button" className={styles.clearFilters} onClick={clearFilters}>
                   {state.view === "all_records" &&
                   state.category === null &&
                   state.status === "all" &&
@@ -392,18 +391,18 @@ function RecordsContent() {
                 <p>{error.message}</p>
               </div>
               {error.kind === "unauthorized" ? (
-                <Link
+                <Link data-ui-action="secondary"
                   href={buildRecordsSignInHref(listHref)}
                   className={styles.secondaryButton}
                 >
                   Sign in
                 </Link>
               ) : error.kind === "forbidden" ? (
-                <Link href="/dashboard" className={styles.secondaryButton}>
+                <Link data-ui-action="secondary" href="/dashboard" className={styles.secondaryButton}>
                   Return to dashboard
                 </Link>
               ) : (
-                <button
+                <button data-ui-action="secondary"
                   type="button"
                   onClick={retry}
                   className={styles.secondaryButton}
@@ -425,7 +424,7 @@ function RecordsContent() {
                   : "Add the first geological record when you are ready."}
               </p>
               {hasContentFilters ? (
-                <button
+                <button data-ui-action="secondary"
                   type="button"
                   className={styles.secondaryButton}
                   onClick={clearFilters}
@@ -433,7 +432,7 @@ function RecordsContent() {
                   Clear filters
                 </button>
               ) : (
-                <Link
+                <Link data-ui-action="primary"
                   href={newRecordHref}
                   className={styles.addButton}
                 >
@@ -487,7 +486,7 @@ function RecordsContent() {
                       {formatDate(record.updatedAt)}
                     </time>
                     <div className={styles.actions}>
-                      <Link href={editUrl} className={styles.editButton}>
+                      <Link data-ui-action="secondary" href={editUrl} className={styles.editButton}>
                         {getRecordPrimaryActionLabel(record.status)}
                       </Link>
                     </div>
@@ -510,7 +509,7 @@ function RecordsContent() {
                   {pagination.rangeText}
                 </span>
                 <div>
-                  <button
+                  <button data-ui-action="pagination" data-ui-direction="previous"
                     type="button"
                     onClick={() =>
                       navigate(withRecordListPage(state, state.page - 1))
@@ -519,7 +518,7 @@ function RecordsContent() {
                   >
                     Previous
                   </button>
-                  <button
+                  <button data-ui-action="pagination" data-ui-direction="next"
                     type="button"
                     onClick={() =>
                       navigate(withRecordListPage(state, state.page + 1))

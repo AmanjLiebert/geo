@@ -9,7 +9,7 @@ import {
 import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { createConnection } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -19,6 +19,10 @@ import { Transform } from 'node:stream';
 import { DataSource } from 'typeorm';
 import sharp from 'sharp';
 import { Environment } from '../config/environment';
+import { RESEARCH_PDF_MAX_PAGES } from './research-upload-policy';
+
+const RESEARCH_RENDER_BATCH = 5;
+const RESEARCH_UPLOAD_BATCH = 4;
 
 interface ProcessingMediaRow {
   id: string;
@@ -27,6 +31,7 @@ interface ProcessingMediaRow {
   byte_size: string;
   media_kind: 'image' | 'document' | 'video';
   processing_status: string;
+  research_upload?: boolean;
 }
 
 interface ExpiredUploadRow {
@@ -126,14 +131,19 @@ export class MediaProcessorService {
       if (media.media_kind === 'image') {
         derivatives = await this.prepareImageDerivatives(media.id, sourcePath);
       } else if (media.media_kind === 'document') {
-        derivatives = await this.prepareDocumentDerivatives(media.id, sourcePath, directory);
+        derivatives = await this.prepareDocumentDerivatives(
+          media.id,
+          sourcePath,
+          directory,
+          media.research_upload,
+        );
       } else {
         const video = await this.prepareVideoDerivatives(media.id, sourcePath, directory);
         playback = video.playback;
         derivatives = video.posters;
       }
 
-      for (const derivative of derivatives) {
+      const putDerivative = async (derivative: PreparedDerivative) => {
         await client.send(
           new PutObjectCommand({
             Bucket: this.bucket,
@@ -149,6 +159,18 @@ export class MediaProcessorService {
           }),
         );
         uploadedKeys.push(derivative.storageKey);
+      };
+      if (media.research_upload) {
+        for (let index = 0; index < derivatives.length; index += RESEARCH_UPLOAD_BATCH) {
+          // Finish in-flight uploads before failure cleanup.
+          const results = await Promise.allSettled(
+            derivatives.slice(index, index + RESEARCH_UPLOAD_BATCH).map(putDerivative),
+          );
+          const failure = results.find((result) => result.status === 'rejected');
+          if (failure) throw failure.reason;
+        }
+      } else {
+        for (const derivative of derivatives) await putDerivative(derivative);
       }
 
       if (playback) {
@@ -271,7 +293,7 @@ export class MediaProcessorService {
          processing_status IN ('quarantined', 'failed')
          OR (processing_status = 'processing' AND processing_started_at < now() - interval '15 minutes')
        )
-       RETURNING id, storage_key, declared_content_type, byte_size, media_kind, processing_status`,
+       RETURNING id, storage_key, declared_content_type, byte_size, media_kind, processing_status, research_upload`,
       [id],
     )) as unknown;
     // PostgreSQL UPDATE ... RETURNING is represented as [rows, affectedCount] by TypeORM,
@@ -290,18 +312,22 @@ export class MediaProcessorService {
       new GetObjectCommand({ Bucket: this.bucket, Key: media.storage_key }),
     );
     if (!object.Body) throw new Error('The quarantined object has no body.');
+    const expectedBytes = Number(media.byte_size);
     const hash = createHash('sha256');
     let bytes = 0;
     const counter = new Transform({
       transform(chunk: Buffer, _encoding, callback) {
         bytes += chunk.length;
+        if (bytes > expectedBytes) {
+          callback(new UnsafeMediaError('size_changed', 'Object size changed.'));
+          return;
+        }
         hash.update(chunk);
         callback(null, chunk);
       },
     });
     await pipeline(object.Body as NodeJS.ReadableStream, counter, createWriteStream(destination));
-    if (bytes !== Number(media.byte_size))
-      throw new UnsafeMediaError('size_changed', 'Object size changed.');
+    if (bytes !== expectedBytes) throw new UnsafeMediaError('size_changed', 'Object size changed.');
     return hash.digest('hex');
   }
 
@@ -335,47 +361,72 @@ export class MediaProcessorService {
     ];
   }
 
-  private async prepareDocumentDerivatives(assetId: string, sourcePath: string, directory: string) {
+  private async prepareDocumentDerivatives(
+    assetId: string,
+    sourcePath: string,
+    directory: string,
+    researchUpload = false,
+  ) {
     const info = await runCommand('pdfinfo', [sourcePath], 30_000);
     const parsed = parsePdfInfo(info);
     if (parsed.encrypted)
       throw new UnsafeMediaError('encrypted_pdf', 'Encrypted PDFs are not supported.');
-    const maximumPages = this.config.get('MEDIA_MAX_PDF_PAGES', { infer: true });
+    const configuredMaximum = this.config.get('MEDIA_MAX_PDF_PAGES', { infer: true });
+    const maximumPages = researchUpload
+      ? Math.min(configuredMaximum, RESEARCH_PDF_MAX_PAGES)
+      : configuredMaximum;
     if (parsed.pages < 1 || parsed.pages > maximumPages) {
       throw new UnsafeMediaError('pdf_page_limit', 'PDF page count is outside the allowed range.');
     }
     const derivatives: PreparedDerivative[] = [];
-    for (let page = 1; page <= parsed.pages; page += 1) {
-      const prefix = join(directory, `page-${String(page).padStart(4, '0')}`);
+    const batchSize = researchUpload ? RESEARCH_RENDER_BATCH : 1;
+    for (let start = 1; start <= parsed.pages; start += batchSize) {
+      const end = Math.min(parsed.pages, start + batchSize - 1);
+      const batchName = `page-${String(start).padStart(4, '0')}`;
       await runCommand(
         'pdftoppm',
         [
           '-f',
-          String(page),
+          String(start),
           '-l',
-          String(page),
-          '-singlefile',
+          String(end),
+          researchUpload ? '-forcenum' : '-singlefile',
           '-png',
-          '-r',
-          '110',
+          ...(researchUpload ? ['-scale-to', '1800'] : ['-r', '110']),
           sourcePath,
-          prefix,
+          join(directory, batchName),
         ],
-        120_000,
+        120_000 * (end - start + 1),
       );
-      const rendered = await readFile(`${prefix}.png`);
-      const pageImage = await sharp(rendered, { failOn: 'error', limitInputPixels: 100_000_000 })
-        .resize({ width: 2_000, height: 2_000, fit: 'inside', withoutEnlargement: true })
-        .webp({ quality: 80 })
-        .toBuffer({ resolveWithObject: true });
-      derivatives.push(
-        prepared(
-          'page',
-          page,
-          `processed/${assetId}/pages/${String(page).padStart(4, '0')}.webp`,
-          pageImage,
-        ),
-      );
+      const files = new Map<number, string>();
+      if (researchUpload) {
+        const pageName = new RegExp(`^${batchName}-(\\d+)\\.png$`);
+        for (const file of await readdir(directory)) {
+          const match = pageName.exec(file);
+          if (match) files.set(Number(match[1]), file);
+        }
+      } else {
+        files.set(start, `${batchName}.png`);
+      }
+      for (let page = start; page <= end; page += 1) {
+        const file = files.get(page);
+        if (!file)
+          throw new UnsafeMediaError('document_render_failed', 'A rendered PDF page is missing.');
+        const rendered = await readFile(join(directory, file));
+        const pageImage = await sharp(rendered, { failOn: 'error', limitInputPixels: 100_000_000 })
+          .resize({ width: 2_000, height: 2_000, fit: 'inside', withoutEnlargement: true })
+          .webp({ quality: 80 })
+          .toBuffer({ resolveWithObject: true });
+        derivatives.push(
+          prepared(
+            'page',
+            page,
+            `processed/${assetId}/pages/${String(page).padStart(4, '0')}.webp`,
+            pageImage,
+          ),
+        );
+        await rm(join(directory, file));
+      }
     }
     return derivatives;
   }

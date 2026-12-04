@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { AlignLeft, ArrowLeft, ArrowUpRight, Check, ChevronDown, Compass, Eye, EyeOff, FileText, List, Mail, Plus, Save, Send, Trash2, Users } from "lucide-react";
+import { AlignLeft, ArrowUpRight, Check, ChevronDown, Compass, Eye, EyeOff, FileText, List, Mail, Plus, Save, Send, Trash2, Users } from "lucide-react";
 import Link from "@/components/safe-link";
 import { useAuth } from "@/components/auth-provider";
 import { AboutArticle } from "@/app/about/about-article";
@@ -88,9 +88,8 @@ export default function AboutEditorPage() {
   const { user, loading } = useAuth();
   const canEdit = user?.role === "admin" || user?.role === "teacher";
   return (
-    <div className={styles.editor} data-dashboard-editor>
-      <Link href={user?.role === "admin" ? "/dashboard/site-pages" : "/dashboard"} className={styles.back}><ArrowLeft size={18} aria-hidden="true" /> {user?.role === "admin" ? "Site pages" : "Dashboard"}</Link>
-      <DashboardPageHeader title="Edit About page" icon={FileText} description="Write and preview the page before publishing it for visitors." />
+    <div className={styles.editor} data-dashboard-editor data-dashboard-about>
+      <DashboardPageHeader compact title="Edit About Page" icon={FileText} />
       {loading ? <p role="status">Checking access…</p> : canEdit ? <AboutEditor /> : (
         <p role="alert">{user ? "Only teachers and admins can edit the About page." : <Link href="/account">Sign in to edit the About page</Link>}</p>
       )}
@@ -224,15 +223,10 @@ function AboutEditor() {
   const draftStatus = changed ? "Unsaved changes" : page.hasDraft ? "Draft saved" : "No draft";
 
   return (
-    <>
-      <div className={styles.statusBar}>
-        <div className={styles.state} aria-live="polite">
-          <div className={styles.statusRow}>
-            <span className={page.publishedAt ? styles.live : styles.status}>{page.publishedAt && <Check size={14} aria-hidden="true" />}{page.publishedAt ? "Live" : "Offline"}</span>
-            <span className={changed ? styles.unsaved : styles.status}>{draftStatus}</span>
-          </div>
-        </div>
-        {page.publishedAt && <Link href="/about" target="_blank" rel="noopener" className={controls.quiet}>View live page <ArrowUpRight aria-hidden="true" /></Link>}
+    <div className={styles.workspace}>
+      <div className={styles.statusRow} aria-live="polite">
+        <span className={page.publishedAt ? styles.live : styles.status}>{page.publishedAt && <Check size={14} aria-hidden="true" />}{page.publishedAt ? "Live" : "Offline"}</span>
+        <span className={changed ? styles.unsaved : styles.status}>{draftStatus}</span>
       </div>
 
       {view === "preview" && (
@@ -256,8 +250,10 @@ function AboutEditor() {
             <details name="about-section" open>
               <summary><AlignLeft aria-hidden="true" /> Page introduction <ChevronDown aria-hidden="true" /></summary>
               <div className={styles.fields}>
-                <TextField {...field("about-title")} label="Page title" value={form.title} change={(value) => update("title", value)} required />
-                <TextField label="Tagline" value={form.tagline} change={(value) => update("tagline", value)} />
+                <div className={styles.columns}>
+                  <TextField {...field("about-title")} label="Page title" value={form.title} change={(value) => update("title", value)} required />
+                  <TextField label="Tagline" value={form.tagline} change={(value) => update("tagline", value)} />
+                </div>
                 <TextField label="Introduction" value={form.introduction} change={(value) => update("introduction", value)} multiline max={10000} />
               </div>
             </details>
@@ -321,17 +317,21 @@ function AboutEditor() {
             </details>
           </fieldset>
       </form>
-      <div className={controls.footer}>
-        <div className={controls.actions}>
+      <section className={styles.actionPanel} aria-labelledby="about-actions-heading">
+        <h2 id="about-actions-heading">Page Actions</h2>
+        <div className={styles.actions}>
           <button type="submit" form="about-form" className={publishDisabled || !saveDisabled ? controls.primary : controls.button} disabled={saveDisabled}>
             <Save aria-hidden="true" />{pending === "save" ? "Saving…" : "Save draft"}
           </button>
-          <button ref={previewToggle} type="button" className={controls.button} disabled={Boolean(pending)} onClick={() => setView(view === "edit" ? "preview" : "edit")}>
-            {view === "edit" ? <><Eye aria-hidden="true" /> Preview changes</> : <><FileText aria-hidden="true" /> Back to editing</>}
-          </button>
+          {view === "edit" && <button ref={previewToggle} type="button" className={controls.button} disabled={Boolean(pending)} onClick={() => setView("preview")}>
+            <Eye aria-hidden="true" /> Preview changes
+          </button>}
           {page.canPublish && <button type="button" className={publishDisabled ? controls.button : controls.primary} disabled={publishDisabled} onClick={() => setConfirmation("publish")}>
             <Send aria-hidden="true" />{pending === "publish" ? "Publishing…" : "Publish draft"}
           </button>}
+          {page.publishedAt && <Link href="/about" target="_blank" rel="noopener" className={controls.quiet}>
+            View live page <ArrowUpRight aria-hidden="true" />
+          </Link>}
           {page.publishedAt && <button type="button" className={controls.danger} disabled={Boolean(pending)} onClick={() => setConfirmation("unpublish")}>
             <EyeOff aria-hidden="true" />{pending === "unpublish" ? "Taking offline…" : "Take offline"}
           </button>}
@@ -340,11 +340,12 @@ function AboutEditor() {
         {changed && page.canPublish && <p className={styles.help}>Save your changes before publishing.</p>}
         {problem}
         {notice && <EditorFeedback tone="success">{notice}</EditorFeedback>}
-      </div>
+      </section>
       {confirmation && <ConfirmationDialog
         title={confirmation === "publish" ? "Publish the About page?" : "Take the About page offline?"}
         message={confirmation === "publish" ? "Visitors will see this saved draft as the new About page." : "Visitors will no longer see this page. Its content stays saved for editing and republishing."}
         confirmLabel={confirmation === "publish" ? "Publish About page" : "Take offline"}
+        tone={confirmation === "unpublish" ? "danger" : undefined}
         onCancel={() => setConfirmation(null)}
         onConfirm={() => {
           setConfirmation(null);
@@ -359,7 +360,7 @@ function AboutEditor() {
         onCancel={leaving.keepEditing}
         onConfirm={leaving.discardChanges}
       />}
-    </>
+    </div>
   );
 
 }

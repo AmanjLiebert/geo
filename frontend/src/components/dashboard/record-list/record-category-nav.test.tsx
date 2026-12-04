@@ -147,13 +147,11 @@ describe("RecordCategoryNav", () => {
   it("starts with every top-level category and hides nested rows until drilled in", () => {
     const html = render(null);
     expect(html).toContain('aria-label="Filter records by category"');
-    expect(html).toContain("Top-level categories");
+    expect(html).toContain("Browse by Category");
     expect(html).toContain("Rocks and minerals");
     expect(html).toContain("Fossils");
-    expect(html).toContain("2 choices");
+    expect(html).toContain("2 subcategories");
     expect(html).not.toContain("Invertebrate fossils");
-    expect(html).toContain("Choose a category");
-    expect(html).toContain("Select the picture and name you recognize.");
     expect(html).toContain('data-tone="amber"');
     expect(html).toContain("View all records");
   });
@@ -165,8 +163,6 @@ describe("RecordCategoryNav", () => {
     expect(html).toContain("Vertebrate fossils");
     expect(html).toContain('aria-current="page">Fossils');
     expect(html).toContain("All categories");
-    expect(html).toContain("Choose a Fossils category");
-    expect(html).toContain("Select one below, or use the path to go back.");
   });
 
   it("keeps the selected leaf visible with its siblings and a path back", () => {

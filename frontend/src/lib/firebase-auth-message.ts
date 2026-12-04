@@ -11,6 +11,11 @@ export function firebaseAuthMessage(error: unknown): string {
       return "Too many attempts were made. Wait a moment before trying again.";
     case "auth/network-request-failed":
       return "Check your internet connection, then try again.";
+    case "auth/invalid-verification-code":
+      return "That code didn’t work. Check the current code and try again.";
+    case "auth/code-expired":
+    case "auth/session-expired":
+      return "That code or challenge expired. Request another code or start sign-in again.";
     default:
       return "Google sign-in is temporarily unavailable. Please try again.";
   }

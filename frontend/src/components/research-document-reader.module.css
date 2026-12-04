@@ -1,0 +1,36 @@
+.reader { min-inline-size: 0; border: 1px solid var(--line); border-radius: var(--neo-radius); background: var(--limestone); }
+.toolbar, .pageControls, .pageSelect, .zoomControl, .zoomControl span { display: flex; align-items: center; gap: .5rem; }
+.toolbar { justify-content: space-between; flex-wrap: wrap; padding: .5rem .6rem; border-block-end: 1px solid var(--line); }
+.viewControls { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; }
+.pageText { max-inline-size: 70ch; margin-inline: auto; padding: 1rem; overflow-wrap: anywhere; }
+.pageText > * + *, .transcription > p + p { margin-block-start: .65rem; }
+.transcription { white-space: pre-line; line-height: 1.6; text-align: start; }
+.pageControls { flex-wrap: wrap; }
+.pageTotal { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.zoomControl svg { inline-size: 1rem; block-size: 1rem; }
+.toolbar select {
+  min-block-size: var(--touch-target); border: 1px solid var(--ink-soft); border-radius: var(--neo-radius);
+  padding-inline: .5rem; font: inherit; color: var(--carbon); background: var(--limestone);
+}
+.toolbar select:focus-visible, .viewport:focus-visible { outline: 3px solid var(--iron); outline-offset: -3px; }
+.viewport {
+  block-size: max(18rem, calc(100dvh - 13rem)); overflow: auto; overscroll-behavior: contain;
+  padding: .5rem; background: var(--fossil); border-end-start-radius: inherit; border-end-end-radius: inherit;
+}
+.pageImage { position: relative; display: grid; place-items: center; min-block-size: 100%; text-align: center; }
+.pageImage[data-state="loaded"] { align-items: start; }
+.pageImage img { display: block; inline-size: 100%; block-size: auto; }
+.pageImage .loadingImage { position: absolute; visibility: hidden; }
+.reader[data-zoom="page"] .pageImage { block-size: 100%; display: flex; align-items: center; justify-content: center; }
+.reader[data-zoom="page"] .pageImage img { inline-size: auto; max-inline-size: 100%; max-block-size: 100%; object-fit: contain; }
+.reader[data-zoom="150"] .pageImage[data-state="loaded"] { inline-size: 150%; }
+.reader[data-zoom="200"] .pageImage[data-state="loaded"] { inline-size: 200%; }
+
+@media (max-width: 37rem) {
+  .viewport { block-size: max(18rem, calc(100dvh - 14rem)); }
+  .wideLabel { display: none; }
+  :root .pageControls button[data-ui-action="pagination"][data-ui-direction] {
+    inline-size: var(--touch-target);
+    padding-inline: 0;
+  }
+}

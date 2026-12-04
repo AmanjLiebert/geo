@@ -6,11 +6,12 @@ import {
   Header,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Put,
   Query,
 } from '@nestjs/common';
-import { Permission } from '../identity/access-control';
+import { Permission, UserRole } from '../identity/access-control';
 import { CurrentAuth, HighRiskAction, RequirePermissions } from '../identity/access.decorators';
 import { AuthContext } from '../identity/auth-context';
 import { localePattern } from '../scientific-content/dto/upsert-record-translation.dto';
@@ -21,6 +22,11 @@ import {
   UpsertResearchTranslationDto,
 } from './dto/research.dto';
 import { ResearchListQueryDto } from './dto/research-list-query.dto';
+import {
+  ResearchLibraryQueryDto,
+  ResearchLifecycleDto,
+  ResearchMetadataUpdateDto,
+} from './dto/research-library.dto';
 import { ResearchService } from './research.service';
 
 @Controller('research')
@@ -32,6 +38,45 @@ export class ResearchController {
   @Header('Cache-Control', 'private, no-store')
   list(@Query() query: ResearchListQueryDto) {
     return this.research.list(query.limit ?? 50, query.offset ?? 0, query.status);
+  }
+
+  @Get('library')
+  @Header('Cache-Control', 'private, no-store')
+  library(@CurrentAuth() auth: AuthContext, @Query() query: ResearchLibraryQueryDto) {
+    return this.research.library(auth.user.id, auth.user.role === UserRole.ADMIN, query);
+  }
+
+  @Get('library/:id')
+  @Header('Cache-Control', 'private, no-store')
+  managedItem(@CurrentAuth() auth: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
+    return this.research.managedItem(auth.user.id, auth.user.role === UserRole.ADMIN, id);
+  }
+
+  @Patch('library/:id')
+  @HighRiskAction()
+  @Header('Cache-Control', 'private, no-store')
+  updateMetadata(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() input: ResearchMetadataUpdateDto,
+  ) {
+    return this.research.updateMetadata(auth.user.id, auth.user.role === UserRole.ADMIN, id, input);
+  }
+
+  @Post('library/:id/restore')
+  @HighRiskAction()
+  @Header('Cache-Control', 'private, no-store')
+  restore(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() input: ResearchLifecycleDto,
+  ) {
+    return this.research.restore(
+      auth.user.id,
+      auth.user.role === UserRole.ADMIN,
+      id,
+      input?.version,
+    );
   }
 
   @Post()
@@ -97,7 +142,18 @@ export class ResearchController {
   }
 
   @Post(':id/archive')
-  archive(@CurrentAuth() auth: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
-    return this.research.archive(auth.user.id, id);
+  @HighRiskAction()
+  @Header('Cache-Control', 'private, no-store')
+  archive(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() input: ResearchLifecycleDto,
+  ) {
+    return this.research.archive(
+      auth.user.id,
+      id,
+      auth.user.role === UserRole.ADMIN,
+      input?.version,
+    );
   }
 }

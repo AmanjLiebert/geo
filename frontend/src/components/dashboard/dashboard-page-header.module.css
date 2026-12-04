@@ -6,3 +6,8 @@
 .header h1 { margin: 0; font-size: clamp(1.7rem, 4vw, 2.5rem); line-height: 1.12; letter-spacing: -.025em; overflow-wrap: anywhere; }
 .header p { max-inline-size: 68ch; margin-block-start: 6px; color: var(--ink-soft); font-size: 1rem; line-height: 1.5; }
 .action { display: flex; flex-wrap: wrap; gap: 8px; }
+.compact { gap: 8px 16px; margin-block-end: 0; }
+.compact .identity { align-items: center; gap: 10px; }
+.compact .icon { inline-size: 36px; block-size: 36px; }
+.compact .icon svg { inline-size: 18px; block-size: 18px; }
+.compact h1 { font-size: clamp(1.6rem, 3.75vw, 2rem); }

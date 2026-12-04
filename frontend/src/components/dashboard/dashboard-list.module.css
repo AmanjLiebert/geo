@@ -339,33 +339,9 @@
   margin-top: 4px;
 }
 
-.button {
-  min-height: var(--touch-target);
-  min-width: var(--touch-target);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 8px 14px;
-  font: inherit;
-  font-size: .94rem;
-  font-weight: 750;
-  line-height: 1.25;
-  color: var(--carbon);
-  background: var(--limestone);
-  border: 1px solid var(--ink-soft);
-  border-radius: var(--neo-radius);
-  cursor: pointer;
-  text-decoration: none;
-}
-
-.button:hover:not(:disabled) { background: var(--ochre); border-color: var(--carbon); }
-.button:focus-visible { outline: 3px solid var(--iron); outline-offset: 2px; }
-.button:disabled { opacity: .55; cursor: not-allowed; }
-.buttonGhost { composes: button; background: transparent; border-color: transparent; }
-.buttonGhost:hover:not(:disabled) { background: var(--ochre); }
-.buttonPrimary { composes: button; color: var(--limestone); background: var(--iron); border-color: var(--iron); }
-.buttonPrimary:hover:not(:disabled) { color: var(--limestone); background: var(--carbon); border-color: var(--carbon); }
+.button { composes: button from "./editor-controls.module.css"; }
+.buttonGhost { composes: quiet from "./editor-controls.module.css"; }
+.buttonPrimary { composes: primary from "./editor-controls.module.css"; }
 
 .itemLink {
   color: inherit;

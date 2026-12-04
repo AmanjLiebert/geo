@@ -151,7 +151,11 @@ export class PublicScientificContentService {
     offset = 0,
     categorySlug?: string,
     query?: string,
-    { type, direct = false, includeTypes = false }: {
+    {
+      type,
+      direct = false,
+      includeTypes = false,
+    }: {
       type?: string;
       direct?: boolean;
       includeTypes?: boolean;
@@ -160,7 +164,8 @@ export class PublicScientificContentService {
     const safeLimit = Math.min(Math.max(limit, 1), 100);
     const safeOffset = Math.max(offset, 0);
     const queryText = query?.trim() || null;
-    const recordTypeName = "CASE WHEN $1 = 'en' THEN COALESCE(tv.schema->>'recordTypeName', rtt.name) ELSE rtt.name END";
+    const recordTypeName =
+      "CASE WHEN $1 = 'en' THEN COALESCE(tv.schema->>'recordTypeName', rtt.name) ELSE rtt.name END";
     const eligibility = (mediaJoins = '') => `
        FROM scientific_records r
        JOIN categories c ON c.id = r.category_id
@@ -213,12 +218,12 @@ export class PublicScientificContentService {
     );
     const recordTypes = includeTypes
       ? await this.dataSource.query<{ name: string }[]>(
-        `${this.recordCategoryCte()}
+          `${this.recordCategoryCte()}
          SELECT DISTINCT ${recordTypeName} AS name
          ${eligibility()}
          ORDER BY name`,
-        [locale, categorySlug ?? null],
-      )
+          [locale, categorySlug ?? null],
+        )
       : undefined;
     return {
       items: rows.map((row) => this.presentRecord(row, locale)),
@@ -236,7 +241,7 @@ export class PublicScientificContentService {
   async getRecordBySlug(category: string, slug: string, locale = 'en') {
     return this.readRecord(
       locale,
-      "r.category_id IN (SELECT id FROM selected_categories) AND COALESCE(r.slug, r.stable_id::text) = $3",
+      'r.category_id IN (SELECT id FROM selected_categories) AND COALESCE(r.slug, r.stable_id::text) = $3',
       [category, slug],
       this.recordCategoryCte(),
     );

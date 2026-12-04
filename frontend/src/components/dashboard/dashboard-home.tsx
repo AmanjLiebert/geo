@@ -6,7 +6,6 @@ import Link from "@/components/safe-link";
 import { DashboardNavIcon } from "./dashboard-nav-icons";
 import { getDashboardNavigation } from "./dashboard-nav-config";
 import { DashboardPageHeader } from "./dashboard-page-header";
-import actions from "./dashboard-list.module.css";
 import styles from "./dashboard.module.css";
 
 const taskLabels: Record<string, string> = {
@@ -24,13 +23,13 @@ export function DashboardHome() {
   const { sections } = getDashboardNavigation(user?.role ?? "visitor");
   const greeting = user?.displayName ? `Welcome, ${user.displayName}` : "Dashboard";
 
-  return <section className={styles.homeTasks} aria-labelledby="dashboard-home-heading">
+  return <section className={styles.homeTasks} data-dashboard-collection aria-labelledby="dashboard-home-heading">
     <DashboardPageHeader
+      compact
       title={greeting}
       titleId="dashboard-home-heading"
-      description="Work on the geological catalogue and website content."
       icon={Layers}
-      action={<Link href="/dashboard/records/new" className={actions.buttonPrimary}>
+      action={<Link href="/dashboard/records/new" data-ui-action="primary">
         <Plus size={18} aria-hidden="true" /> Add record
       </Link>}
     />

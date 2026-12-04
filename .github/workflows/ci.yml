@@ -40,14 +40,25 @@ jobs:
           cache: npm
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
-      - run: npm run format:check
       - run: npm run lint
       - run: npm run typecheck
+      - run: npm run build
+      - name: Install document tools for integration checks
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils tesseract-ocr
+      - name: Create disposable PostGIS test databases
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c 'CREATE DATABASE visitor_map_test'
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c 'CREATE DATABASE research_submissions_test'
       - run: npm test
+        env:
+          VISITOR_MAP_TEST_DATABASE_URL: postgresql://geo_kurdistan:ci-only-password@127.0.0.1:5432/visitor_map_test
+          RESEARCH_SUBMISSIONS_TEST_DATABASE_URL: postgresql://geo_kurdistan:ci-only-password@127.0.0.1:5432/research_submissions_test
       - run: npm run db:migrate
       - run: npm run db:seed
-      - run: npm run build
       - run: npm audit --omit=dev --audit-level=high
+      - run: npm run format:check
 
   frontend:
     runs-on: ubuntu-latest

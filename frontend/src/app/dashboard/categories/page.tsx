@@ -3,7 +3,6 @@
 import { ChevronDown, ChevronRight, FolderTree, ListChecks, Plus, Search } from "lucide-react";
 import Link from "@/components/safe-link";
 import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
-import listStyles from "@/components/dashboard/dashboard-list.module.css";
 import { useEffect, useMemo, useState } from "react";
 import { CategoryImagePreview } from "@/components/dashboard/category-management/category-image-preview";
 import { ConfirmationDialog } from "@/components/dashboard/confirmation-dialog";
@@ -161,7 +160,7 @@ export default function CategoriesPage() {
     const parent = items.find((candidate) => candidate.id === item.parentId);
     const actions = getCategoryActions(item, child, parent);
     const imageId = getDashboardCategoryImageId(item);
-    const hasLifecycleActions = actions.canPublish || actions.canUnpublish || actions.canRemove;
+    const hasMoreActions = actions.canEdit || actions.canPublish || actions.canUnpublish || actions.canRemove;
 
     return (
       <article key={item.id} id={`category-${item.id}`} className={`${styles.categoryRow} ${child ? styles.childRow : ""}`}>
@@ -169,7 +168,7 @@ export default function CategoriesPage() {
           <button className={styles.expandButton} type="button" onClick={onToggle} aria-expanded={open} aria-label={`${open ? "Collapse" : "Expand"} ${item.name}`}>
             {open ? <ChevronDown aria-hidden="true" /> : <ChevronRight aria-hidden="true" />}
           </button>
-        ) : <span className={styles.toggleSpacer} aria-hidden="true" />}
+        ) : null}
 
         <div className={styles.thumbnail}>
           <CategoryImagePreview mediaAssetId={imageId} alt={imageId ? `${item.name} category` : ""} compact />
@@ -177,10 +176,10 @@ export default function CategoriesPage() {
 
         <div className={styles.identity}>
           <div className={styles.identityLine}>
-            <h2>{item.name}</h2>
+            {child ? <h3>{item.name}</h3> : <h2>{item.name}</h2>}
             {!child && childCount > 0 && <span className={styles.childCount}>{childCount} {childCount === 1 ? "subcategory" : "subcategories"}</span>}
           </div>
-          <p>{item.summary || "No summary yet"}</p>
+          {item.summary && <p>{item.summary}</p>}
         </div>
 
         <div className={styles.stateCell}>
@@ -192,44 +191,34 @@ export default function CategoriesPage() {
 
         <div className={styles.rowActions}>
           {actions.canEdit && (
-            <Link className={styles.editAction} href={`/dashboard/categories/edit?categoryId=${encodeURIComponent(item.id)}`}>
-              Edit {child ? "subcategory" : "category"}
+            <Link data-ui-action="secondary" aria-label={`Edit ${item.name}`} href={`/dashboard/categories/edit?categoryId=${encodeURIComponent(item.id)}`}>
+              Edit
             </Link>
           )}
-          {!child && actions.canEdit && (
-            <Link
-              className={styles.structureAction}
-              href={`/dashboard/categories/new?parentId=${encodeURIComponent(item.id)}`}
-              aria-label={`Add subcategory to ${item.name}`}
-            >
-              <Plus size={18} aria-hidden="true" />
-              Add subcategory
-            </Link>
-          )}
-          {actions.canEdit && (
-            <Link
-              className={styles.structureAction}
-              href={`/dashboard/categories/record-types?categoryId=${encodeURIComponent(item.id)}`}
-              aria-label={`Manage record types in ${item.name}`}
-            >
-              <ListChecks size={18} aria-hidden="true" />
-              Manage record types
-            </Link>
-          )}
-          {actions.canRestore && <button className={styles.restoreAction} type="button" disabled={busyId === item.id || actions.isRestoreDisabled} onClick={() => void handleArchive(item)}>Restore</button>}
-          {hasLifecycleActions && (
-            <details className={styles.actionMenu}>
-              <summary>Actions <ChevronDown size={16} aria-hidden="true" /></summary>
+          {actions.canRestore && <button data-ui-action="secondary" type="button" disabled={busyId === item.id || actions.isRestoreDisabled} onClick={() => void handleArchive(item)}>Restore</button>}
+          {hasMoreActions && (
+            <details className={styles.actionMenu} name="category-actions">
+              <summary aria-label={`Actions for ${item.name}`}>Actions <ChevronDown size={16} aria-hidden="true" /></summary>
               <div className={styles.actionPanel}>
+                {!child && actions.canEdit && (
+                  <Link data-ui-action="secondary" href={`/dashboard/categories/new?parentId=${encodeURIComponent(item.id)}`} aria-label={`Add subcategory to ${item.name}`}>
+                    <Plus size={18} aria-hidden="true" /> Add subcategory
+                  </Link>
+                )}
+                {actions.canEdit && (
+                  <Link data-ui-action="secondary" href={`/dashboard/categories/record-types?categoryId=${encodeURIComponent(item.id)}`} aria-label={`Manage record types in ${item.name}`}>
+                    <ListChecks size={18} aria-hidden="true" /> Manage record types
+                  </Link>
+                )}
                 {actions.showReadinessIssues && (
                   <section className={styles.readinessPanel}>
-                    <h3>Before publishing</h3>
+                    {child ? <h4>Before publishing</h4> : <h3>Before publishing</h3>}
                     <ul>{item.readiness.issues.map((issue) => <li key={`${item.id}-${issue.code}`}>{issue.message}</li>)}</ul>
                   </section>
                 )}
-                {actions.canPublish && <button className={styles.publishAction} type="button" disabled={busyId === item.id || actions.isPublishDisabled} onClick={() => setPublication(item)}>{actions.publishLabel}</button>}
-                {actions.canUnpublish && <button type="button" disabled={busyId === item.id} onClick={() => void handleUnpublish(item)}>Unpublish</button>}
-                {actions.canRemove && <button className={styles.dangerAction} type="button" disabled={busyId === item.id} onClick={() => void handleArchive(item)}>Remove</button>}
+                {actions.canPublish && <button data-ui-action="primary" type="button" disabled={busyId === item.id || actions.isPublishDisabled} onClick={() => setPublication(item)}>{actions.publishLabel}</button>}
+                {actions.canUnpublish && <button data-ui-action="destructive" type="button" disabled={busyId === item.id} onClick={() => void handleUnpublish(item)}>Unpublish</button>}
+                {actions.canRemove && <button data-ui-action="destructive" type="button" disabled={busyId === item.id} onClick={() => void handleArchive(item)}>Remove</button>}
               </div>
             </details>
           )}
@@ -239,9 +228,9 @@ export default function CategoriesPage() {
   }
 
   return (
-    <div className={styles.page}>
-      <DashboardPageHeader icon={FolderTree} title="Categories" description="Find geological categories, edit their details, and manage record types." action={
-        <Link href="/dashboard/categories/new" className={listStyles.buttonPrimary}><Plus size={18} aria-hidden="true" /> Add category</Link>
+    <div className={styles.page} data-dashboard-collection>
+      <DashboardPageHeader compact icon={FolderTree} title="Categories" action={
+        <Link href="/dashboard/categories/new" data-ui-action="primary"><Plus size={18} aria-hidden="true" /> Add category</Link>
       } />
 
       {error && <p className={styles.error} role="alert">{error}</p>}
@@ -249,12 +238,12 @@ export default function CategoriesPage() {
 
       <section className={styles.toolbar} aria-label="Category filters">
         <label className={styles.searchField}><span>Find a category</span><span className={styles.searchControl}><Search size={18} aria-hidden="true" /><input value={query} onChange={(event) => setQuery(event.target.value)} type="search" name="query" placeholder="Search title or summary…" /></span></label>
-        <label className={styles.filterField}><span>Show</span><select value={status} onChange={(event) => setStatus(event.target.value as CategoryBrowserStatus)}><option value="all">All categories</option><option value="draft">Draft</option><option value="published">Published</option><option value="unpublished">Unpublished</option><option value="archived">Removed</option></select></label>
-        <p className={styles.resultCount}>{visibleItems.length} {visibleItems.length === 1 ? "result" : "results"}</p>
+        <label className={styles.filterField}><span>Status</span><select name="status" value={status} onChange={(event) => setStatus(event.target.value as CategoryBrowserStatus)}><option value="all">All categories</option><option value="draft">Draft</option><option value="published">Published</option><option value="unpublished">Unpublished</option><option value="archived">Removed</option></select></label>
+        {!loading && (!error || items.length > 0) && <p className={styles.resultCount} role="status">{visibleItems.length} {visibleItems.length === 1 ? "result" : "results"}</p>}
       </section>
 
       {loading ? <p className={styles.statePanel} role="status">Loading categories…</p> : roots.length === 0 ? (
-        <section className={styles.statePanel}><h2>No matching categories</h2><p>Change the search or filter, or add a category.</p></section>
+        !error && <section className={styles.statePanel}><h2>No matching categories</h2><p>Change the search or filter, or add a category.</p></section>
       ) : (
         <div className={styles.tree} aria-label="Category hierarchy">
           {roots.map((root) => {

@@ -84,16 +84,19 @@ function optionalBoundedString(value: unknown, maximum: number): boolean {
 
 function csrfToken(): string | null {
   if (typeof document === "undefined") return null;
+  const prefix = `${process.env.NEXT_PUBLIC_CSRF_COOKIE_NAME ?? "gk_csrf"}=`;
   const cookie = document.cookie
     .split("; ")
-    .find((part) => part.startsWith("gk_csrf="));
-  return cookie ? decodeURIComponent(cookie.slice("gk_csrf=".length)) : null;
+    .find((part) => part.startsWith(prefix));
+  return cookie ? decodeURIComponent(cookie.slice(prefix.length)) : null;
 }
 
 export async function requestRecordResource(
   path: string,
   method = "GET",
   body?: unknown,
+  showValidationDetail = false,
+  signal?: AbortSignal,
 ): Promise<unknown> {
   const headers: Record<string, string> = { Accept: "application/json" };
   if (body !== undefined) headers["Content-Type"] = "application/json";
@@ -105,10 +108,12 @@ export async function requestRecordResource(
       method,
       credentials: "include",
       cache: "no-store",
+      signal,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
+    if (signal?.aborted) throw new DashboardApiError("Request cancelled.", 0, "aborted");
     throw new DashboardApiError(
       "Could not connect to the scientific service.",
       0,
@@ -124,13 +129,18 @@ export async function requestRecordResource(
           : response.status === 400 || response.status === 409
             ? "validation"
             : "server";
+    const problem: unknown = showValidationDetail && kind === "validation"
+      ? await response.json().catch(() => null)
+      : null;
     throw new DashboardApiError(
       kind === "unauthorized"
         ? "Sign in to continue."
         : kind === "forbidden"
           ? "You do not have access to this action."
           : kind === "validation"
-            ? "This request could not be saved. Check the details and try again."
+            ? object(problem) && typeof problem.detail === "string"
+              ? problem.detail
+              : "This request could not be saved. Check the details and try again."
             : "The request could not be completed.",
       response.status,
       kind,
@@ -387,21 +397,14 @@ function validateUploadTicket(value: unknown): UploadTicket {
   return value as UploadTicket;
 }
 
-export async function uploadRecordMedia(
-  recordId: string,
+export async function uploadScientificMedia(
   file: File,
   metadata: Omit<
     MediaUploadRequest,
     "filename" | "contentType" | "byteSize"
-  > & {
-    purpose: string;
-    caption?: string;
-    description?: string;
-    altText?: string;
-    position?: number;
-    isPrimary?: boolean;
-  },
-): Promise<void> {
+  >,
+  uploadPath = "/api/v1/media/uploads",
+): Promise<string> {
   const allowedTypes = [
     "image/jpeg",
     "image/png",
@@ -431,7 +434,7 @@ export async function uploadRecordMedia(
       "validation",
     );
   const ticket = validateUploadTicket(
-    await requestRecordResource("/api/v1/media/uploads", "POST", {
+    await requestRecordResource(uploadPath, "POST", {
       filename: file.name,
       contentType: file.type,
       byteSize: file.size,
@@ -474,11 +477,27 @@ export async function uploadRecordMedia(
     confirmed.status !== "quarantined"
   )
     invalidResponse();
+  return ticket.mediaAssetId;
+}
+
+export async function uploadRecordMedia(
+  recordId: string,
+  file: File,
+  metadata: Omit<MediaUploadRequest, "filename" | "contentType" | "byteSize"> & {
+    purpose: string;
+    caption?: string;
+    description?: string;
+    altText?: string;
+    position?: number;
+    isPrimary?: boolean;
+  },
+): Promise<void> {
+  const mediaAssetId = await uploadScientificMedia(file, metadata);
   const attached = await requestRecordResource(
     `/api/v1/media/records/${encodeURIComponent(recordId)}/attachments`,
     "POST",
     {
-      mediaAssetId: ticket.mediaAssetId,
+      mediaAssetId,
       purpose: metadata.purpose,
       caption: metadata.caption?.trim() || undefined,
       description: metadata.description?.trim() || undefined,
@@ -487,6 +506,6 @@ export async function uploadRecordMedia(
       isPrimary: metadata.isPrimary,
     },
   );
-  if (!object(attached) || attached.mediaAssetId !== ticket.mediaAssetId)
+  if (!object(attached) || attached.mediaAssetId !== mediaAssetId)
     invalidResponse();
 }

@@ -134,7 +134,7 @@
 }
 
 .roleBadgeAdmin {
-  color: var(--iron);
+  color: var(--ochre);
   border-color: rgba(158, 77, 55, 0.6);
 }
 
@@ -602,6 +602,15 @@
   margin-inline: auto;
 }
 
+.mainInnerFull { width: 100%; max-width: none; min-width: 0; }
+
+.mainInnerResearch {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  padding: clamp(12px, 1.8vw, 26px) clamp(12px, 2.25vw, 40px);
+}
+
 .mainInner:has([data-dashboard-editor]) {
   padding-block-start: clamp(12px, 2vw, 24px);
 }
@@ -610,14 +619,21 @@
    Dashboard home — genuine empty state
    ============================================================ */
 
-.homeTasks { display: grid; gap: 24px; }
-.taskSection { display: grid; gap: 10px; }
+.homeTasks { display: grid; gap: 16px; }
+.taskSection { display: grid; gap: 8px; }
 .taskSection h2 { margin: 0; font-size: 1.15rem; }
-.taskLinks { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 230px),1fr)); gap: 10px; padding: 0; margin: 0; list-style: none; }
-.taskLink { display: grid; grid-template-columns: 20px minmax(0,1fr) 16px; align-items: center; gap: 10px; min-height: 56px; padding: 10px 14px; color: var(--carbon); background: var(--limestone); border: 1px solid var(--ink-soft); border-radius: var(--neo-radius); overflow-wrap: anywhere; }
+.taskLinks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 8px; padding: 0; margin: 0; list-style: none; }
+.taskLink { display: grid; grid-template-columns: 20px minmax(0,1fr) 16px; align-items: center; gap: 8px; min-height: 48px; height: 100%; padding: 8px 10px; color: var(--carbon); background: var(--limestone); border: 1px solid var(--ink-soft); border-radius: var(--neo-radius); overflow-wrap: anywhere; }
 .taskLink svg { width: 18px; height: 18px; color: var(--shale); }
 .taskLink:hover { background: var(--ochre); border-color: var(--carbon); }
 .taskLink:focus-visible { outline: 3px solid var(--iron); outline-offset: 2px; }
+
+.mainInner:has(> :is([data-dashboard-collection], [data-dashboard-about])) {
+  inline-size: 100%;
+  min-inline-size: 0;
+  max-inline-size: 1440px;
+  padding: clamp(12px, 1.5vw, 24px) clamp(12px, 2vw, 32px);
+}
 /* ============================================================
    Access-denied and signed-out states
    ============================================================ */

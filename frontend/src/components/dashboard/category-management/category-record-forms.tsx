@@ -258,7 +258,7 @@ export function CategoryRecordForms({ categoryId }: { categoryId: string }) {
   const availableCount = items.filter((item) => !item.archived).length;
   return (
     <div className={styles.workspace}>
-      <Link
+      <Link data-ui-action="back"
         className={styles.backLink}
         href={`/dashboard/categories#category-${encodeURIComponent(categoryId)}`}
       >
@@ -277,7 +277,7 @@ export function CategoryRecordForms({ categoryId }: { categoryId: string }) {
       {loadError && (
         <div className={styles.error} role="alert">
           {loadError}{" "}
-          <button type="button" onClick={reload}>
+          <button data-ui-action="secondary" type="button" onClick={reload}>
             Try again
           </button>
         </div>
@@ -314,7 +314,7 @@ export function CategoryRecordForms({ categoryId }: { categoryId: string }) {
                   </div>
                   {!item.archived && (
                     <div className={styles.formButtons}>
-                      <button
+                      <button data-ui-action="secondary"
                         type="button"
                         disabled={busy || Boolean(draft)}
                         onClick={() => leaving.requestDiscard(() => void startEdit(item))}
@@ -323,7 +323,7 @@ export function CategoryRecordForms({ categoryId }: { categoryId: string }) {
                         Edit
                       </button>
                       {!item.protectedDefault && availableCount > 1 && (
-                        <button
+                        <button data-ui-action="destructive"
                           type="button"
                           disabled={busy || Boolean(draft)}
                           onClick={() => void remove(item)}
@@ -340,7 +340,7 @@ export function CategoryRecordForms({ categoryId }: { categoryId: string }) {
           )}
           {!draft && (
             <div className={styles.formButtons}>
-              <button
+              <button data-ui-action="primary"
                 type="button"
                 disabled={busy}
                 onClick={() => leaving.requestDiscard(() => {
@@ -444,7 +444,7 @@ export function CategoryRecordForms({ categoryId }: { categoryId: string }) {
                               }
                             />
                           </label>
-                          <button
+                          <button data-ui-action="destructive"
                             type="button"
                             aria-label={`Remove choice ${option.label || "without a label"}`}
                             onClick={() =>
@@ -459,7 +459,7 @@ export function CategoryRecordForms({ categoryId }: { categoryId: string }) {
                           </button>
                         </div>
                       ))}
-                      <button
+                      <button data-ui-action="secondary"
                         type="button"
                         disabled={field.options.length >= 50}
                         onClick={() =>
@@ -476,21 +476,21 @@ export function CategoryRecordForms({ categoryId }: { categoryId: string }) {
                     </div>
                   )}
                   <div className={styles.formButtons}>
-                    <button
+                    <button data-ui-action="utility"
                       type="button"
                       disabled={index === 0}
                       onClick={() => moveField(index, -1)}
                     >
                       Move up
                     </button>
-                    <button
+                    <button data-ui-action="utility"
                       type="button"
                       disabled={index === draft.fields.length - 1}
                       onClick={() => moveField(index, 1)}
                     >
                       Move down
                     </button>
-                    <button
+                    <button data-ui-action="destructive"
                       type="button"
                       onClick={() =>
                         changeFields((fields) =>
@@ -504,7 +504,7 @@ export function CategoryRecordForms({ categoryId }: { categoryId: string }) {
                 </fieldset>
               ))}
               <div className={styles.formButtons}>
-                <button
+                <button data-ui-action="secondary"
                   type="button"
                   disabled={busy || draft.fields.length >= 100}
                   onClick={() =>
@@ -522,10 +522,10 @@ export function CategoryRecordForms({ categoryId }: { categoryId: string }) {
                 >
                   Add field
                 </button>
-                <button type="submit" disabled={busy}>
+                <button data-ui-action="primary" type="submit" disabled={busy}>
                   {busy ? "Saving…" : "Save record type"}
                 </button>
-                <button
+                <button data-ui-action="secondary"
                   type="button"
                   disabled={busy}
                   onClick={() => leaving.requestDiscard(() => {

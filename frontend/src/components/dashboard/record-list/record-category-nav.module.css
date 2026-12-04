@@ -4,8 +4,8 @@
 
 .navigator {
   display: grid;
-  gap: 18px;
-  padding: 20px;
+  gap: 10px;
+  padding: 12px;
   border: 2px solid var(--carbon);
   border-radius: 5px;
   background: var(--limestone);
@@ -14,33 +14,17 @@
 
 .navHeading {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .navHeading h2 {
   margin: 0;
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 800;
-}
-
-.navHeading p {
-  margin: 3px 0 0;
-  color: var(--soft-ink);
-  font-size: 13px;
-}
-
-.stepMark {
-  width: 40px;
-  height: 40px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  border: 2px solid var(--carbon);
-  border-radius: 50%;
-  background: var(--ochre);
-  font-family: var(--mono);
-  font-weight: 900;
+  overflow-wrap: anywhere;
 }
 
 .breadcrumbs {
@@ -111,25 +95,10 @@
   line-height: 1.4;
 }
 
-.level {
-  display: grid;
-  gap: 10px;
-}
-
-.levelHeading {
-  margin: 0;
-  color: var(--soft-ink);
-  font-family: var(--mono);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
 .levelList {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -138,12 +107,14 @@
 .categoryButton {
   width: 100%;
   min-width: 0;
-  min-height: 108px;
+  min-height: 64px;
+  height: 100%;
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 12px;
-  padding: 14px;
+  gap: 8px;
+  padding: 8px;
+  --record-category-visual-size: 40px;
   border: 2px solid var(--carbon);
   border-radius: 4px;
   background: #fff;
@@ -178,8 +149,8 @@
 }
 
 .categoryVisual svg {
-  width: 27px;
-  height: 27px;
+  width: 60%;
+  height: 60%;
 }
 
 .categoryVisualWithImage {
@@ -210,9 +181,10 @@
 }
 
 .categoryName {
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 800;
   line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 
 .categoryMeta {
@@ -292,17 +264,8 @@
   transform: scaleX(-1);
 }
 
-@media (max-width: 900px) {
-  .levelList {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
 @media (max-width: 600px) {
-  .navigator { padding: 14px; }
-  .levelList {
-    grid-template-columns: 1fr;
-  }
-
-  .categoryButton { min-height: 92px; }
+  .navigator { padding: 8px; }
+  .levelList { grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr)); }
+  .categoryButton { --record-category-visual-size: 32px; }
 }

@@ -4,6 +4,7 @@ import {
   FolderTree,
   Globe,
   LayoutDashboard,
+  MapPinned,
   Newspaper,
   Users,
   type LucideProps,
@@ -26,6 +27,8 @@ export function DashboardNavIcon({ id, ...props }: DashboardNavIconProps) {
       return <FolderTree {...props} />;
     case "research":
       return <BookOpen {...props} />;
+    case "map":
+      return <MapPinned {...props} />;
     case "news":
       return <Newspaper {...props} />;
     case "site-pages":

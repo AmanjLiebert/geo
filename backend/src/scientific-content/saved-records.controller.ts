@@ -15,6 +15,24 @@ export class SavedRecordsController {
     return this.records.listSaved(auth.user.id);
   }
 
+  @Get('public/:id')
+  @Header('Cache-Control', 'private, no-store')
+  publicStatus(@CurrentAuth() auth: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
+    return this.records.savedStatus(auth.user.id, id);
+  }
+
+  @Put('public/:id')
+  @Header('Cache-Control', 'private, no-store')
+  savePublic(@CurrentAuth() auth: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
+    return this.records.savePublic(auth.user.id, id);
+  }
+
+  @Delete('public/:id')
+  @Header('Cache-Control', 'private, no-store')
+  unsavePublic(@CurrentAuth() auth: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
+    return this.records.unsavePublic(auth.user.id, id);
+  }
+
   @Put(':recordId')
   save(@CurrentAuth() auth: AuthContext, @Param('recordId', ParseUUIDPipe) recordId: string) {
     return this.records.save(auth.user.id, recordId);

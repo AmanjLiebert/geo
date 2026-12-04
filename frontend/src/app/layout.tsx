@@ -19,14 +19,17 @@ const plexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
   title: {
     default: "Geo-Kurdistan",
     template: "%s | Geo-Kurdistan",
   },
   description:
     "Explore the rocks, formations, fossils, landscapes and geological research of the Kurdistan Region.",
-  robots: { index: false, follow: false },
+  robots: {
+    index: process.env.PUBLIC_SITE_INDEXING === "true",
+    follow: process.env.PUBLIC_SITE_INDEXING === "true",
+  },
   icons: {
     icon: { url: "/brand/zagros-fold-icon.svg", type: "image/svg+xml", sizes: "any" },
     apple: "/brand/zagros-fold-apple.png",

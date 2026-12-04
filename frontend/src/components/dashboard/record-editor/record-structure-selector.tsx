@@ -162,7 +162,7 @@ export function RecordStructureSelector({
       ) : stage === "subcategory" && (
         <div className={controls.footer}>
           <div className={controls.actions}>
-            <button type="button" className={styles.setupBack} onClick={back}><ArrowLeft aria-hidden="true" /> Back</button>
+            <button data-ui-action="back" type="button" className={styles.setupBack} onClick={back}><ArrowLeft aria-hidden="true" /> Back</button>
           </div>
         </div>
       )}
@@ -246,14 +246,14 @@ function RecordTypePicker({ categoryId, selectedId, onSelect, isOpening, opening
 
       <div className={controls.footer}>
         <div className={controls.actions}>
-          <button type="button" className={styles.setupBack} onClick={onBack} disabled={isOpening}><ArrowLeft aria-hidden="true" /> Back</button>
+          <button data-ui-action="back" type="button" className={styles.setupBack} onClick={onBack} disabled={isOpening}><ArrowLeft aria-hidden="true" /> Back</button>
           {loadError ? (
             <button type="button" className={controls.button} onClick={() => {
               setLoadError(null);
               setAttempt((value) => value + 1);
             }}><RotateCcw aria-hidden="true" /> Retry</button>
           ) : (
-            <button type="submit" className={styles.setupNext} disabled={!recordType || isOpening}>
+            <button data-ui-action="primary" type="submit" className={styles.setupNext} disabled={!recordType || isOpening}>
               {isOpening ? "Opening scientific fields…" : "Open scientific fields"} <ArrowRight aria-hidden="true" />
             </button>
           )}

@@ -142,7 +142,10 @@ describe('PublicScientificContentService', () => {
   });
 
   it('uses the same publication and literal keyword gates for search rows and counts', async () => {
-    const query = vi.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([{ total: '0' }]);
+    const query = vi
+      .fn()
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ total: '0' }]);
     const service = new PublicScientificContentService({ query } as unknown as DataSource);
 
     await service.listRecords('en', 5, 0, undefined, '  Calcite 50%  ');

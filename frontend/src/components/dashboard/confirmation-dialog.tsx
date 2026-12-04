@@ -3,11 +3,12 @@
 import { useEffect, useId, useRef } from "react";
 import controls from "./editor-controls.module.css";
 
-export function ConfirmationDialog({ title, message, cancelLabel = "Cancel", confirmLabel, onCancel, onConfirm }: {
+export function ConfirmationDialog({ title, message, cancelLabel = "Cancel", confirmLabel, tone, onCancel, onConfirm }: {
   title: string;
   message: string;
   cancelLabel?: string;
   confirmLabel: string;
+  tone?: "danger";
   onCancel: () => void;
   onConfirm: () => void;
 }) {
@@ -36,7 +37,7 @@ export function ConfirmationDialog({ title, message, cancelLabel = "Cancel", con
     <p id={`${id}-message`}>{message}</p>
     <div>
       <button type="button" className={controls.button} onClick={() => finish(onCancel)}>{cancelLabel}</button>
-      <button type="button" className={controls.primary} onClick={() => finish(onConfirm)}>{confirmLabel}</button>
+      <button type="button" className={tone === "danger" ? controls.danger : controls.primary} onClick={() => finish(onConfirm)}>{confirmLabel}</button>
     </div>
   </dialog>;
 }

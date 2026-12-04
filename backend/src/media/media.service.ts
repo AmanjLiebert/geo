@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  HttpException,
   Injectable,
   NotFoundException,
   ServiceUnavailableException,
@@ -15,7 +16,7 @@ import {
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { createHash, randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 import { Environment } from '../config/environment';
 import { JobQueueService } from '../jobs/job-queue.service';
 import { assertRecordEditable } from '../scientific-content/record-invariants';
@@ -24,9 +25,25 @@ import {
   CreateMediaUploadDto,
   UpdateRecordAttachmentDto,
 } from './dto/create-media-upload.dto';
+import { RESEARCH_PDF_MAX_BYTES, RESEARCH_PDF_RIGHTS } from './research-upload-policy';
+import { recognizeResearchPage } from './research-page-text';
 
 const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
 const MAX_DOCUMENT_BYTES = 20 * 1024 * 1024;
+const RESEARCH_PAGE_PREVIEW_MAX_BYTES = 512 * 1024;
+const RESEARCH_PAGE_PREVIEW_TTL_MS = 30_000;
+const RESEARCH_PAGE_PREVIEW_LIMIT = 24;
+const RESEARCH_PAGE_PREPARATION_LIMIT = 4;
+const RESEARCH_TEXT_IMAGE_MAX_BYTES = 4 * 1024 * 1024;
+const RESEARCH_TEXT_LIMIT = 64;
+const RESEARCH_TEXT_TTL_MS = 10 * 60_000;
+const RESEARCH_TEXT_CONCURRENCY = 2;
+
+interface ResearchPageDerivative {
+  storage_key: string;
+  sha256: string;
+  byte_size: string;
+}
 
 interface MediaRow {
   id: string;
@@ -37,6 +54,8 @@ interface MediaRow {
   byte_size: string;
   processing_status: string;
   owner_user_id: string;
+  map_upload?: boolean;
+  research_upload?: boolean;
   media_kind: 'image' | 'document' | 'video';
 }
 
@@ -45,6 +64,10 @@ export class MediaService {
   private readonly client?: S3Client;
   private readonly bucket: string;
   private readonly maxVideoBytes: number;
+  private readonly preparedResearchPages = new Map<string, { bytes: Buffer; expiresAt: number }>();
+  private readonly pendingResearchPages = new Map<string, Promise<Buffer>>();
+  private readonly researchText = new Map<string, { text: string; expiresAt: number }>();
+  private readonly pendingResearchText = new Map<string, Promise<string>>();
 
   constructor(
     private readonly dataSource: DataSource,
@@ -66,7 +89,33 @@ export class MediaService {
     }
   }
 
-  async initiate(actorUserId: string, input: CreateMediaUploadDto) {
+  initiate(actorUserId: string, input: CreateMediaUploadDto, mapUpload = false) {
+    return this.createUpload(actorUserId, input, mapUpload ? 'map' : 'record', this.dataSource);
+  }
+
+  initiateResearchUpload(
+    actorUserId: string,
+    input: { filename: string; byteSize: number },
+    manager: EntityManager,
+  ) {
+    return this.createUpload(
+      actorUserId,
+      {
+        ...input,
+        contentType: 'application/pdf',
+        rightsStatement: RESEARCH_PDF_RIGHTS,
+      },
+      'research',
+      manager,
+    );
+  }
+
+  private async createUpload(
+    actorUserId: string,
+    input: CreateMediaUploadDto,
+    scope: 'map' | 'record' | 'research',
+    database: DataSource | EntityManager,
+  ) {
     const client = this.requireStorage();
     if (!input.filename.trim() || !input.rightsStatement.trim()) {
       throw new BadRequestException('Filename and rights statement are required.');
@@ -75,7 +124,7 @@ export class MediaService {
     let mediaKind: 'image' | 'document' | 'video' = 'image';
 
     if (input.contentType === 'application/pdf') {
-      maximum = MAX_DOCUMENT_BYTES;
+      maximum = scope === 'research' ? RESEARCH_PDF_MAX_BYTES : MAX_DOCUMENT_BYTES;
       mediaKind = 'document';
     } else if (input.contentType.startsWith('video/')) {
       maximum = this.maxVideoBytes;
@@ -88,11 +137,13 @@ export class MediaService {
 
     const id = randomUUID();
     const storageKey = `quarantine/${id}`;
-    await this.dataSource.query(
+    const scopeColumn =
+      scope === 'record' ? '' : scope === 'map' ? ', map_upload' : ', research_upload';
+    await database.query(
       `INSERT INTO media_assets (
         id, storage_key, original_filename, declared_content_type, byte_size, media_kind,
-        rights_statement, licence, credit, owner_user_id
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+        rights_statement, licence, credit, owner_user_id${scopeColumn}
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10${scopeColumn ? ', true' : ''})`,
       [
         id,
         storageKey,
@@ -116,7 +167,12 @@ export class MediaService {
         ContentLength: input.byteSize,
         Metadata: { 'asset-id': id },
       }),
-      { expiresIn: 300 },
+      {
+        expiresIn: 300,
+        ...(scope === 'research'
+          ? { signableHeaders: new Set(['content-length', 'content-type']) }
+          : {}),
+      },
     );
 
     return {
@@ -128,16 +184,28 @@ export class MediaService {
     };
   }
 
-  async confirm(actorUserId: string, mediaAssetId: string) {
+  async confirm(actorUserId: string, mediaAssetId: string, researchUpload = false) {
     const client = this.requireStorage();
     const media = await this.getOwned(mediaAssetId, actorUserId);
+    if (Boolean(media.research_upload) !== researchUpload) {
+      throw new NotFoundException('Media asset not found.');
+    }
     if (media.processing_status !== 'pending') {
       throw new BadRequestException('Only pending uploads can be confirmed.');
     }
 
-    const head = await client.send(
-      new HeadObjectCommand({ Bucket: this.bucket, Key: media.storage_key }),
-    );
+    const head = await client
+      .send(new HeadObjectCommand({ Bucket: this.bucket, Key: media.storage_key }))
+      .catch((error: unknown) => {
+        if (
+          researchUpload &&
+          error instanceof Error &&
+          ['NotFound', 'NoSuchKey'].includes(error.name)
+        ) {
+          throw new BadRequestException('The PDF upload is missing. Upload the PDF and try again.');
+        }
+        throw error;
+      });
     if (Number(head.ContentLength) !== Number(media.byte_size)) {
       await this.reject(mediaAssetId, media.storage_key, 'size_mismatch');
       throw new BadRequestException('Uploaded file size does not match the upload request.');
@@ -165,12 +233,26 @@ export class MediaService {
         updated_at = now() WHERE id = $1`,
       [mediaAssetId, detected],
     );
-    const jobId = await this.jobs.enqueueMedia(mediaAssetId);
+    const jobId = await this.jobs.enqueueMedia(mediaAssetId).catch(async (error: unknown) => {
+      if (!researchUpload) throw error;
+      // A failed enqueue does not strand the submission in quarantine. A worker that
+      // already claimed the asset keeps its claim and can finish normally.
+      await this.dataSource.query(
+        `UPDATE media_assets SET processing_status = 'pending', detected_content_type = NULL, updated_at = now()
+         WHERE id = $1 AND research_upload AND processing_status = 'quarantined'`,
+        [mediaAssetId],
+      );
+      throw new ServiceUnavailableException(
+        'PDF checks could not start. Finish the upload to try again.',
+      );
+    });
     return { mediaAssetId, status: 'quarantined', processingRequired: true, jobId };
   }
 
   async attachToRecord(actorUserId: string, recordId: string, input: AttachMediaDto) {
     const media = await this.getOwned(input.mediaAssetId, actorUserId);
+    if (media.map_upload || media.research_upload)
+      throw new BadRequestException('Choose a record upload for this attachment.');
     if (media.processing_status === 'rejected' || media.processing_status === 'archived') {
       throw new BadRequestException('Rejected or archived media cannot be attached.');
     }
@@ -547,16 +629,21 @@ export class MediaService {
     return { items: rows };
   }
 
-  async viewerUrl(mediaAssetId: string) {
+  async viewerUrl(mediaAssetId: string, actorUserId?: string) {
     const client = this.requireStorage();
     const rows = (await this.dataSource.query(
       `SELECT id, storage_key, derivative_storage_key, declared_content_type,
-        detected_content_type, byte_size, processing_status, owner_user_id, media_kind
+        detected_content_type, byte_size, processing_status, owner_user_id, media_kind, map_upload, research_upload
        FROM media_assets WHERE id = $1`,
       [mediaAssetId],
     )) as unknown as MediaRow[];
     const media = rows[0];
-    if (!media || media.processing_status !== 'approved') {
+    if (
+      !media ||
+      media.processing_status !== 'approved' ||
+      media.research_upload ||
+      (media.map_upload && media.owner_user_id !== actorUserId)
+    ) {
       throw new NotFoundException('Approved online-view media not found.');
     }
 
@@ -667,18 +754,217 @@ export class MediaService {
       return { etag, stream: null, contentType: derivative.content_type, contentLength: undefined };
     }
 
-    const object = await client.send(
-      new GetObjectCommand({ Bucket: this.bucket, Key: derivative.storage_key }),
-    );
-    if (!(object.Body instanceof Readable)) {
-      throw new ServiceUnavailableException('Public image is temporarily unavailable.');
-    }
-
     return {
       etag,
+      ...(await this.readPublicDerivative(client, derivative.storage_key, derivative.content_type)),
+    };
+  }
+
+  async publicInlineMapDocumentPage(mediaAssetId: string, page: number) {
+    const [derivative] = await this.dataSource.query<
+      Array<{ storage_key: string; content_type: string }>
+    >(
+      `SELECT d.storage_key, d.content_type FROM media_derivatives d
+       JOIN media_assets m ON m.id = d.media_asset_id AND m.media_kind = 'document'
+         AND m.processing_status = 'approved' AND NOT m.research_upload AND btrim(m.rights_statement) <> ''
+       WHERE d.media_asset_id = $1 AND d.derivative_kind = 'page' AND d.page_number = $2`,
+      [mediaAssetId, page],
+    );
+    if (!derivative) throw new NotFoundException('Published map document page not found.');
+    return this.readPublicDerivative(
+      this.requireStorage(),
+      derivative.storage_key,
+      derivative.content_type,
+    );
+  }
+
+  async inlineResearchPage(mediaAssetId: string, page: number, prepare: boolean) {
+    const derivative = await this.researchPageDerivative(mediaAssetId, page);
+    const client = this.requireStorage();
+    const contentType = 'image/webp';
+    // Use prepared bytes only after the caller's access checks and a fresh derivative lookup.
+    const key = `${derivative.storage_key}:${derivative.sha256}`;
+    const prepared = this.preparedResearchPages.get(key);
+    let bytes = prepared?.bytes;
+    if (prepared && prepared.expiresAt <= Date.now()) {
+      this.preparedResearchPages.delete(key);
+      bytes = undefined;
+    }
+
+    if (!bytes) {
+      let pending = this.pendingResearchPages.get(key);
+      const size = Number(derivative.byte_size);
+      if (
+        !pending &&
+        prepare &&
+        size <= RESEARCH_PAGE_PREVIEW_MAX_BYTES &&
+        this.pendingResearchPages.size < RESEARCH_PAGE_PREPARATION_LIMIT
+      ) {
+        pending = this.prepareResearchPage(client, key, derivative, size);
+        this.pendingResearchPages.set(key, pending);
+      }
+      if (pending) bytes = await pending.catch(() => undefined);
+    }
+
+    if (!bytes) return this.readPublicDerivative(client, derivative.storage_key, contentType);
+    return { stream: Readable.from([bytes]), contentType, contentLength: bytes.length };
+  }
+
+  async inlineResearchText(mediaAssetId: string, page: number) {
+    const derivative = await this.researchPageDerivative(mediaAssetId, page);
+    const size = Number(derivative.byte_size);
+    if (!Number.isSafeInteger(size) || size < 1 || size > RESEARCH_TEXT_IMAGE_MAX_BYTES) {
+      throw new ServiceUnavailableException('Text is unavailable for this research page.');
+    }
+    const key = `${derivative.storage_key}:${derivative.sha256}`;
+    const cached = this.researchText.get(key);
+    let text = cached && cached.expiresAt > Date.now() ? cached.text : undefined;
+    if (text === undefined) {
+      this.researchText.delete(key);
+      let pending = this.pendingResearchText.get(key);
+      if (!pending) {
+        if (this.pendingResearchText.size >= RESEARCH_TEXT_CONCURRENCY) {
+          throw new ServiceUnavailableException(
+            'The research text service is busy. Try again shortly.',
+          );
+        }
+        pending = this.prepareResearchText(key, derivative, size).finally(() => {
+          this.pendingResearchText.delete(key);
+        });
+        this.pendingResearchText.set(key, pending);
+      }
+      text = await pending;
+    }
+    const bytes = Buffer.from(text);
+    return {
+      stream: Readable.from(bytes.length ? [bytes] : []),
+      contentType: 'text/plain; charset=utf-8',
+      contentLength: bytes.length,
+    };
+  }
+
+  private async prepareResearchText(key: string, derivative: ResearchPageDerivative, size: number) {
+    try {
+      const image = await this.readResearchPageBytes(this.requireStorage(), derivative, size);
+      const text = await recognizeResearchPage(
+        image,
+        this.config.get('MEDIA_RESEARCH_OCR_LANGUAGES', { infer: true }) || 'eng',
+      );
+      if (this.researchText.size >= RESEARCH_TEXT_LIMIT) {
+        const oldest = this.researchText.keys().next().value;
+        if (oldest) this.researchText.delete(oldest);
+      }
+      this.researchText.set(key, { text, expiresAt: Date.now() + RESEARCH_TEXT_TTL_MS });
+      return text;
+    } catch {
+      throw new ServiceUnavailableException(
+        'Text is unavailable for this research page. Try again shortly.',
+      );
+    }
+  }
+
+  private async researchPageDerivative(mediaAssetId: string, page: number) {
+    const [derivative] = await this.dataSource.query<ResearchPageDerivative[]>(
+      `SELECT d.storage_key, d.sha256, d.byte_size FROM media_derivatives d
+       JOIN media_assets m ON m.id = d.media_asset_id
+       WHERE m.id = $1 AND m.research_upload AND m.processing_status = 'approved'
+         AND m.scanner_result = 'clean' AND m.detected_content_type = 'application/pdf'
+         AND d.derivative_kind = 'page' AND d.page_number = $2 AND d.content_type = 'image/webp'`,
+      [mediaAssetId, page],
+    );
+    if (!derivative) throw new NotFoundException('Research page not found.');
+    return derivative;
+  }
+
+  private async prepareResearchPage(
+    client: S3Client,
+    key: string,
+    derivative: ResearchPageDerivative,
+    size: number,
+  ) {
+    try {
+      const bytes = await this.readResearchPageBytes(client, derivative, size);
+
+      if (this.preparedResearchPages.size >= RESEARCH_PAGE_PREVIEW_LIMIT) {
+        const oldest = this.preparedResearchPages.keys().next().value;
+        if (oldest) this.preparedResearchPages.delete(oldest);
+      }
+      this.preparedResearchPages.set(key, {
+        bytes,
+        expiresAt: Date.now() + RESEARCH_PAGE_PREVIEW_TTL_MS,
+      });
+      return bytes;
+    } finally {
+      this.pendingResearchPages.delete(key);
+    }
+  }
+
+  private async readResearchPageBytes(
+    client: S3Client,
+    derivative: ResearchPageDerivative,
+    size: number,
+  ) {
+    const { stream } = await this.readPublicDerivative(
+      client,
+      derivative.storage_key,
+      'image/webp',
+    );
+    const bytes = Buffer.alloc(size);
+    let position = 0;
+    for await (const chunk of stream as AsyncIterable<Buffer>) {
+      if (position + chunk.length > size) throw new Error('Unexpected research page size.');
+      position += chunk.copy(bytes, position);
+    }
+    if (
+      position !== size ||
+      createHash('sha256').update(bytes).digest('hex') !== derivative.sha256
+    ) {
+      throw new Error('Research page does not match its derivative.');
+    }
+    return bytes;
+  }
+
+  async publicInlineMapVideo(mediaAssetId: string, range?: string) {
+    if (range && !/^bytes=(?:\d{1,12}-\d{0,12}|-\d{1,12})$/.test(range)) {
+      throw new HttpException('Choose a single valid video range.', 416);
+    }
+    const [media] = await this.dataSource.query<MediaRow[]>(
+      `SELECT media_kind, processing_status, derivative_storage_key
+       FROM media_assets WHERE id = $1 AND btrim(rights_statement) <> ''`,
+      [mediaAssetId],
+    );
+    const playback = media && approvedVideoPlayback(media);
+    if (!playback) throw new NotFoundException('Published map video not found.');
+    return this.readPublicDerivative(
+      this.requireStorage(),
+      playback.storageKey,
+      playback.contentType,
+      range,
+    );
+  }
+
+  private async readPublicDerivative(
+    client: S3Client,
+    key: string,
+    contentType: string,
+    range?: string,
+  ) {
+    const object = await client
+      .send(new GetObjectCommand({ Bucket: this.bucket, Key: key, Range: range }))
+      .catch((error: unknown) => {
+        if (range && error instanceof Error && error.name === 'InvalidRange') {
+          throw new HttpException('The video range is unavailable.', 416);
+        }
+        throw new ServiceUnavailableException('Public media is temporarily unavailable.');
+      });
+    if (!(object.Body instanceof Readable)) {
+      throw new ServiceUnavailableException('Public media is temporarily unavailable.');
+    }
+    return {
       stream: object.Body,
-      contentType: object.ContentType || derivative.content_type,
+      contentType,
       contentLength: object.ContentLength,
+      contentRange: object.ContentRange,
     };
   }
 
@@ -772,7 +1058,7 @@ export class MediaService {
   private async getOwned(id: string, userId: string): Promise<MediaRow> {
     const rows = (await this.dataSource.query(
       `SELECT id, storage_key, derivative_storage_key, declared_content_type,
-        detected_content_type, byte_size, processing_status, owner_user_id, media_kind
+        detected_content_type, byte_size, processing_status, owner_user_id, media_kind, map_upload, research_upload
        FROM media_assets WHERE id = $1 AND owner_user_id = $2`,
       [id, userId],
     )) as unknown as MediaRow[];

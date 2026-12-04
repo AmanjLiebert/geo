@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "@/components/safe-link";
 import { Archive, ArrowUpRight, Boxes, Gem, Layers3, MapPin, Mountain, Shell, type LucideIcon } from "lucide-react";
 import { getCategoryRecordCount } from "@/content/mock-data";
-import type { FieldObservation, GeologicalCategory, GeologicalRecord, ResearchPublication } from "@/content/types";
+import type { FieldObservation, GeologicalCategory, GeologicalRecord } from "@/content/types";
 
 const recordIcons: Record<string, LucideIcon> = {
   "geological-items": Boxes,
@@ -44,10 +44,6 @@ export function ExplorerRecordCard({ record }: { record: GeologicalRecord }) {
       <span className="explorer-record-action">View item <ArrowUpRight aria-hidden="true" /></span>
     </article>
   </Link>;
-}
-
-export function ResearchRow({ item, index }: { item: ResearchPublication; index: number }) {
-  return <article className="research-row"><span className="row-index">0{index + 1}</span><div><div className="row-meta"><span>{item.type}</span><span>{item.year}</span><span>{item.topic}</span></div><h3>{item.title}</h3><p>{item.abstract}</p><span className="byline">{item.authors} · {item.location}</span></div><Link aria-label={`Read ${item.title}`} href="/research">↗</Link></article>;
 }
 
 export function FieldCard({ item, large = false }: { item: FieldObservation; large?: boolean }) {

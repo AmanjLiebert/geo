@@ -6,12 +6,34 @@ This file is the small, durable index for delegated work. It is not a combined p
 
 | Field | Value |
 | --- | --- |
-| Task | Google-only sign-in |
-| Task folder | `docs/agent-work/google-only-sign-in/` |
+| Task | Pre-redeployment audit fixes |
+| Task folder | `docs/agent-work/pre-redeployment-audit-fixes/` |
 | Status | `IMPLEMENTED_AWAITING_REVIEW` |
 | Implementer | Codex |
 | Reviewer | Independent review pending |
-| Plan gate | Independently verify Google sign-in, blocked phone exchange, and access for any existing privileged accounts before release. |
+| Plan gate | Verify the 22 audit findings, authenticated and public workflows, security, accessible reading, and deployment readiness. |
+
+Research revision PDFs and submitter identification remains `IMPLEMENTED_AWAITING_REVIEW` in `docs/agent-work/research-revision-pdf/`. Its gate covers migration recovery, owner-only PDF reuse, read-only rejected reviews, and admin-only submitter identity.
+
+The local research preview seed remains `IMPLEMENTED_AWAITING_REVIEW` in `docs/agent-work/local-research-preview-seed/`. Its gate covers the local-only seed guard, approved PDF processing, audit records, and rerun behavior.
+
+The public research reading page remains `IMPLEMENTED_AWAITING_REVIEW` in `docs/agent-work/public-research-reading-page/`. Its gate covers the published summary projection and visitor browsing and reading.
+
+The earlier public research catalogue remains `IMPLEMENTED_AWAITING_REVIEW` in `docs/agent-work/public-research-catalogue/`. Its administrative-style visitor layout is superseded by the reading page. The earlier API route is still present in the source for compatibility.
+
+Research reader page loading remains `IMPLEMENTED_AWAITING_REVIEW` in `docs/agent-work/research-reader-page-loading/`. Its gate covers fast page turns, expired and revoked access, and private preview delivery.
+
+Research summaries, submission list, and PDF turnaround remains `IMPLEMENTED_AWAITING_REVIEW` in `docs/agent-work/research-summary-processing/`. Its gate covers summary visibility and migration recovery, compact submission tracking, and safe PDF processing.
+
+Research library and document review remains `IMPLEMENTED_AWAITING_REVIEW` in `docs/agent-work/research-review-reader/`. Its gate covers review-detail authorization, queue navigation, and protected and public reading.
+
+Research dashboard management remains `IMPLEMENTED_AWAITING_REVIEW` in `docs/agent-work/research-dashboard-management/`. Its gate covers staff ownership, large-catalogue search, publication metadata updates, archive and restore, and public reader access.
+
+Research submissions and online reading remains `IMPLEMENTED_AWAITING_REVIEW` in `docs/agent-work/research-submissions/`. Its gate covers real-session uploads, private storage and scanning, admin review, corrected submissions, public page delivery, and migration recovery.
+
+Visitor map and teacher map workspace remains `IMPLEMENTED_AWAITING_REVIEW` in `docs/agent-work/visitor-map/`. Its gate covers location and media eligibility, role boundaries, live upload and playback, and migration recovery.
+
+Google-only sign-in remains `IMPLEMENTED_AWAITING_REVIEW` in `docs/agent-work/google-only-sign-in/`. Its gate covers Google sign-in, blocked phone exchange, and access for existing privileged accounts.
 
 The public privacy checklist remains `IMPLEMENTED_AWAITING_REVIEW` in `docs/agent-work/public-privacy-checklist/`. Google-only sign-in supersedes its phone consent flow. Its operator, contact, retention, and deployed browser storage checks remain open.
 

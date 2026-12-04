@@ -97,7 +97,7 @@ export function CategoryImageInput({
             />
           </label>
           {file && (
-            <button type="button" className={styles.secondaryButton} onClick={() => choose(null)}>
+            <button data-ui-action="secondary" type="button" className={styles.secondaryButton} onClick={() => choose(null)}>
               Clear selected image
             </button>
           )}

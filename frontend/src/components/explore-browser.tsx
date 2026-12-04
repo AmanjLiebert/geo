@@ -2,12 +2,13 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState, type SyntheticEvent } from "react";
-import { ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, Layers3, ZoomIn, ZoomOut } from "lucide-react";
+import { ArrowLeft, Check, ChevronLeft, ChevronRight, Layers3, ZoomIn, ZoomOut } from "lucide-react";
 import { ReferenceList } from "@/components/content-interface";
 import Link from "@/components/safe-link";
 import type { GeologicalCategory, GeologicalRecord, GeologicalRecordDetail, MediaAsset } from "@/content/types";
 import { CatalogueCard } from "./catalogue-card";
 import { buildExploreHref, EXPLORE_PAGE_SIZE, type ExploreQueryState } from "./explore-utils";
+import { SavedRecordButton } from "./saved-record-button";
 import styles from "./explore-visitor.module.css";
 
 type CollectionEntry = { category: GeologicalCategory; count: number; summary?: string; description?: string };
@@ -95,7 +96,7 @@ function CollectionChooser({ collections }: { collections: CollectionEntry[] }) 
       ))}
     </ul> : <div className={styles.empty}>
       <p role="status">{roots.length ? "No collection matches your search." : "No collections have been published yet."}</p>
-      {roots.length > 0 && <button type="button" className={styles.secondary} onClick={() => setSearch("")}>Clear search</button>}
+      {roots.length > 0 && <button data-ui-action="secondary" type="button" className={styles.secondary} onClick={() => setSearch("")}>Clear search</button>}
     </div>}
   </section>;
 }
@@ -117,7 +118,7 @@ function FullscreenImage({ image, recordName, onClose }: { image: MediaAsset; re
         <button type="button" data-ui-action="utility" data-ui-size="icon" className="catalog-action catalog-action--light catalog-action--icon" onClick={() => setZoom(Math.max(1, zoom - .5))} disabled={zoom === 1} aria-label="Zoom out"><ZoomOut aria-hidden="true" /></button>
         <span>{Math.round(zoom * 100)}%</span>
         <button type="button" data-ui-action="utility" data-ui-size="icon" className="catalog-action catalog-action--light catalog-action--icon" onClick={() => setZoom(Math.min(2.5, zoom + .5))} disabled={zoom === 2.5} aria-label="Zoom in"><ZoomIn aria-hidden="true" /></button>
-        <button type="button" className={styles.secondary} onClick={close} autoFocus>Close image</button>
+        <button data-ui-action="close" type="button" className={styles.secondary} onClick={close} autoFocus>Close image</button>
       </div>
     </header>
     <figure><div className="catalog-image-dialog-canvas"><span style={{ width: `${zoom * 100}%`, height: `${zoom * 100}%` }}><Image src={image.src} alt={image.alt} fill priority sizes="100vw" /></span></div><figcaption><span>{image.caption}</span>{image.credit && <small>{image.credit}</small>}</figcaption></figure>
@@ -125,7 +126,7 @@ function FullscreenImage({ image, recordName, onClose }: { image: MediaAsset; re
 }
 
 function RecordReader({
-  bundle, position, total, previous, next, initialImage, backHref, onImage,
+  bundle, position, total, previous, next, initialImage, backHref, recordHref, onImage,
 }: {
   bundle: ExploreRecordBundle;
   position?: number;
@@ -134,6 +135,7 @@ function RecordReader({
   next?: RecordLink;
   initialImage: number;
   backHref: string;
+  recordHref: string;
   onImage: (index: number) => void;
 }) {
   const { record, detail, gallery } = bundle;
@@ -157,7 +159,7 @@ function RecordReader({
 
   return <article className={styles.recordReader} aria-labelledby="record-title">
     <nav className={styles.readerNav} aria-label="Record navigation">
-      <Link className={styles.secondary} href={backHref}><ArrowLeft size={17} aria-hidden="true" />Back to results</Link>
+      <Link data-ui-action="back" className={styles.secondary} href={backHref}><ArrowLeft size={17} aria-hidden="true" />Back to results</Link>
       {position !== undefined && total > 1 && <span className={styles.position}>Record {position} of {total}</span>}
     </nav>
 
@@ -165,6 +167,7 @@ function RecordReader({
       <p className={styles.eyebrow}>{record.recordType}<span>{record.status}</span></p>
       <h1 id="record-title">{record.name}</h1>
       {summary && <p className={styles.lede}>{summary}</p>}
+      <SavedRecordButton publicId={record.recordId} returnTo={recordHref} />
       {(hasContent || references.length > 0 || additionalMedia.length > 0) && <nav className={styles.jumpLinks} aria-label="On this record">
         {hasContent ? <a href="#record-data" className={styles.link}>Scientific data</a> : null}
         {additionalMedia.length > 0 && <a href="#record-material" className={styles.link}>Supporting material</a>}
@@ -197,11 +200,11 @@ function RecordReader({
           </details>}
         </figcaption>}
         <div className={styles.imageActions}>
-          <button type="button" className={styles.secondary} onClick={() => setFullscreen(true)}>Enlarge image</button>
+          <button data-ui-action="secondary" type="button" className={styles.secondary} onClick={() => setFullscreen(true)}>Enlarge image</button>
           {gallery.length > 1 && <div className={styles.imageSteps} role="group" aria-label="Record images">
-            <button type="button" className={styles.secondary} onClick={() => selectImage(-1)} aria-label="Previous image"><ChevronLeft size={18} aria-hidden="true" /></button>
+            <button data-ui-size="icon" data-ui-action="pagination" data-ui-direction="previous" type="button" className={styles.secondary} onClick={() => selectImage(-1)} aria-label="Previous image"><ChevronLeft size={18} aria-hidden="true" /></button>
             <span role="status">{imageIndex + 1} / {gallery.length}</span>
-            <button type="button" className={styles.secondary} onClick={() => selectImage(1)} aria-label="Next image"><ChevronRight size={18} aria-hidden="true" /></button>
+            <button data-ui-size="icon" data-ui-action="pagination" data-ui-direction="next" type="button" className={styles.secondary} onClick={() => selectImage(1)} aria-label="Next image"><ChevronRight size={18} aria-hidden="true" /></button>
           </div>}
         </div>
       </figure>}
@@ -268,8 +271,8 @@ function RecordReader({
     </section>}
 
     {(previous || next) && <nav className={styles.recordSequence} aria-label="Browse records">
-      {previous && <Link className={styles.directoryLink} href={previous.href}><ArrowLeft className={styles.linkIcon} size={18} aria-hidden="true" /><span className={styles.linkCopy}><small>Previous record</small><strong>{previous.name}</strong></span></Link>}
-      {next && <Link className={styles.directoryLink} href={next.href}><span className={styles.linkCopy}><small>Next record</small><strong>{next.name}</strong></span><ArrowRight className={styles.linkIcon} size={18} aria-hidden="true" /></Link>}
+      {previous && <Link data-ui-action="pagination" data-ui-direction="previous" className={styles.directoryLink} href={previous.href}><ChevronLeft aria-hidden="true" /><span className={styles.linkCopy}><small>Previous record</small><strong>{previous.name}</strong></span></Link>}
+      {next && <Link data-ui-action="pagination" data-ui-direction="next" className={styles.directoryLink} href={next.href}><span className={styles.linkCopy}><small>Next record</small><strong>{next.name}</strong></span><ChevronRight aria-hidden="true" /></Link>}
     </nav>}
     {fullscreen && image && <FullscreenImage image={image} recordName={record.name} onClose={() => setFullscreen(false)} />}
   </article>;
@@ -299,7 +302,7 @@ export function ExploreBrowser({
   const listHref = buildExploreHref(pathname, query, { image: undefined });
   if (bundle) return <main id="main-content" tabIndex={-1} className={`${styles.page} ${styles.recordPage}`}>
     <RecordReader key={bundle.record.recordId} bundle={bundle} position={position} total={total} previous={previous} next={next}
-      initialImage={query.image ?? 0} backHref={listHref}
+      initialImage={query.image ?? 0} backHref={listHref} recordHref={buildExploreHref(`${pathname}/${bundle.record.slug}`, query)}
       onImage={(index) => {
         window.history.replaceState(null, "", buildExploreHref(`${pathname}/${bundle.record.slug}`, query, {
           image: index || undefined,
@@ -334,7 +337,7 @@ export function ExploreBrowser({
 
   return <main id="main-content" tabIndex={-1} className={styles.page}>
     <div className={styles.collectionToolbar}>
-      <Link className={`${styles.secondary} ${styles.backLink}`} href={parent ? `/explore/${parent.slug}` : "/explore"}>
+      <Link data-ui-action="back" className={`${styles.secondary} ${styles.backLink}`} href={parent ? `/explore/${parent.slug}` : "/explore"}>
         <ArrowLeft size={17} aria-hidden="true" />{parent ? `Back to ${parent.name}` : "Back to collections"}
       </Link>
       {records.length > 0 && <a className={`${styles.link} ${styles.recordsJump}`} href="#catalog-results-title">View records</a>}
@@ -360,10 +363,10 @@ export function ExploreBrowser({
           </div>
           {(hasScopeFilter || hasTypeFilter) && <div className={styles.filterBar}>
             {hasScopeFilter && <nav className={styles.scope} aria-label="Record scope">
-              <Link className={styles.secondary} href={buildExploreHref(pathname, query, { scope: undefined, page: 1 })} aria-current={!query.scope ? "page" : undefined}>
+              <Link data-ui-action="filter" className={styles.secondary} href={buildExploreHref(pathname, query, { scope: undefined, page: 1 })} aria-current={!query.scope ? "page" : undefined}>
                 {!query.scope && <Check aria-hidden="true" size={16} />} Include subcategories
               </Link>
-              <Link className={styles.secondary} href={buildExploreHref(pathname, query, { scope: "direct", page: 1 })} aria-current={query.scope ? "page" : undefined}>
+              <Link data-ui-action="filter" className={styles.secondary} href={buildExploreHref(pathname, query, { scope: "direct", page: 1 })} aria-current={query.scope ? "page" : undefined}>
                 {query.scope && <Check aria-hidden="true" size={16} />} This category only
               </Link>
             </nav>}
@@ -377,14 +380,14 @@ export function ExploreBrowser({
                   {recordTypes.map((type) => <option key={type}>{type}</option>)}
                 </select>
               </label>
-              <button type="submit" className={styles.primary}>Apply</button>
+              <button data-ui-action="primary" type="submit" className={styles.primary}>Apply</button>
             </form>}
           </div>}
         </div>
         {(listContext || filtered) && <div className={styles.resultsStatus}>
           {listContext && <p className={styles.listContext}>{listContext}</p>}
           {query.q && <p>Search: “{query.q}”</p>}
-          {filtered && <Link className={styles.secondary} href={buildExploreHref(pathname, query, { q: "", type: "", page: 1 })}>Clear filters</Link>}
+          {filtered && <Link data-ui-action="secondary" className={styles.secondary} href={buildExploreHref(pathname, query, { q: "", type: "", page: 1 })}>Clear filters</Link>}
         </div>}
         {records.length ? <ul className={styles.catalogueGrid}>{records.map((record) => (
           <li key={record.recordId}>
@@ -400,9 +403,9 @@ export function ExploreBrowser({
           <p>{filtered ? "Clear the filters to see all records." : children.length ? "Browse a subcategory or choose another collection in Explore." : "Choose another collection in Explore."}</p>
         </div>}
         {lastPage > 1 && <nav className={styles.paging} aria-label="Record pages">
-          {query.page > 1 && <Link className={styles.link} href={pageHref(query.page - 1)}>Previous page</Link>}
+          {query.page > 1 && <Link data-ui-action="pagination" data-ui-direction="previous" aria-label="Previous page" href={pageHref(query.page - 1)}>Previous</Link>}
           <span>Page {query.page} of {lastPage}</span>
-          {query.page < lastPage && <Link className={styles.link} href={pageHref(query.page + 1)}>Next page</Link>}
+          {query.page < lastPage && <Link data-ui-action="pagination" data-ui-direction="next" aria-label="Next page" href={pageHref(query.page + 1)}>Next</Link>}
         </nav>}
       </section>
     </div>

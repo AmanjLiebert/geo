@@ -1,11 +1,10 @@
-import { categories, fieldObservations, locations, records, research } from "./mock-data";
-import { categoryFilters, fieldStories, products, recordDetails, researchDocuments } from "./showcase-data";
+import { categories, fieldObservations, locations, records } from "./mock-data";
+import { categoryFilters, fieldStories, products, recordDetails } from "./showcase-data";
 import type {
   FieldObservation,
   GeologicalCategory,
   GeologicalRecord,
   GeologicalRecordDetail,
-  ResearchPublication,
   SearchResult,
   ShopProduct,
 } from "./types";
@@ -102,23 +101,6 @@ export function getRecordFilterOptions(categorySlug: string, key: "type" | "regi
   return Array.from(new Set(values)).sort((a, b) => a.localeCompare(b));
 }
 
-export function listResearch(query: { q?: string; type?: string } = {}): ResearchPublication[] {
-  const q = normalize(query.q);
-  const type = normalize(query.type);
-  return research.filter((item) => {
-    const haystack = normalize([item.title, item.authors, item.abstract, item.topic, item.location, item.type].join(" "));
-    return (!q || haystack.includes(q)) && (!type || normalize(item.type) === type);
-  });
-}
-
-export function getResearch(slug: string) {
-  return research.find((item) => item.slug === slug);
-}
-
-export function getResearchDocument(slug: string) {
-  return researchDocuments.find((document) => document.publicationSlug === slug);
-}
-
 export function listFieldObservations(query: { q?: string; type?: string } = {}): FieldObservation[] {
   const q = normalize(query.q);
   const type = normalize(query.type);
@@ -164,18 +146,6 @@ export function searchContent(query: { q?: string; type?: string; region?: strin
       summary: record.summary,
       href: `/explore/${record.category}/${record.slug}`,
       image: record.image,
-    }));
-  }
-
-  if (!type || type === "research") {
-    listResearch({ q: query.q }).filter((item) => includes(item.location, normalize(query.region))).forEach((item) => results.push({
-      kind: "research",
-      slug: item.slug,
-      title: item.title,
-      context: `${item.type} · ${item.year}`,
-      summary: item.abstract,
-      href: `/research/${item.slug}`,
-      image: item.image,
     }));
   }
 

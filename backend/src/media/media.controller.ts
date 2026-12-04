@@ -40,8 +40,8 @@ export class MediaController {
 
   @Post(':id/view')
   @Header('Cache-Control', 'private, no-store')
-  viewer(@Param('id', ParseUUIDPipe) id: string) {
-    return this.media.viewerUrl(id);
+  viewer(@CurrentAuth() auth: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
+    return this.media.viewerUrl(id, auth.user.id);
   }
 
   @Post('records/:recordId/attachments')

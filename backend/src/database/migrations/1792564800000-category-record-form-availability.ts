@@ -10,6 +10,8 @@ export class CategoryRecordFormAvailability1792564800000 implements MigrationInt
   }
 
   down(): Promise<void> {
-    return Promise.reject(new Error('Keep form availability history when rolling back the application.'));
+    return Promise.reject(
+      new Error('Keep form availability history when rolling back the application.'),
+    );
   }
 }
