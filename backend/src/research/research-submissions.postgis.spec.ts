@@ -226,7 +226,7 @@ it.skipIf(!connectionString)(
         'Research publication types must be preserved',
       );
       await runner.query('ROLLBACK TO SAVEPOINT before_research_rollback');
-      const publications = await runner.query(
+      const publications: unknown = await runner.query(
         'SELECT research_type FROM research_publications WHERE id = $1',
         [id],
       );
