@@ -25,6 +25,7 @@ const map = {
   listPublic: vi.fn().mockResolvedValue({ items: [], hasMore: false }),
   listManaged: vi.fn().mockResolvedValue({ items: [], hasMore: false }),
   save: vi.fn().mockResolvedValue({ id: mapId }),
+  hide: vi.fn().mockResolvedValue({ id: mapId }),
   publicMedia: vi.fn(),
 };
 const media = { publicInlineMapVideo: vi.fn() };
@@ -46,15 +47,19 @@ beforeAll(async () => {
         provide: SessionService,
         useValue: {
           authenticate(token?: string): Promise<AuthContext> {
-            if (token !== 'teacher' && token !== 'visitor')
+            if (token !== 'teacher' && token !== 'verified-teacher' && token !== 'visitor')
               return Promise.reject(new UnauthorizedException());
             return Promise.resolve({
               user: {
                 id: mapId,
-                role: token === 'teacher' ? UserRole.TEACHER : UserRole.VISITOR,
+                role: token === 'visitor' ? UserRole.VISITOR : UserRole.TEACHER,
                 status: UserStatus.ACTIVE,
               },
-              session: { csrfTokenHash: hashToken(csrf), reauthenticatedAt: new Date() },
+              session: {
+                csrfTokenHash: hashToken(csrf),
+                reauthenticatedAt: new Date(),
+                mfaVerifiedAt: token === 'verified-teacher' ? new Date() : null,
+              },
             } as AuthContext);
           },
         },
@@ -152,6 +157,42 @@ it('allows public browse and requires a staff role, valid CSRF and valid input f
   ).toBe(400);
   expect((await app.inject({ ...write, headers: { 'x-csrf-token': csrf } })).statusCode).toBe(201);
   expect(map.save).toHaveBeenCalledTimes(1);
+});
+
+it('requires configured MFA before staff can publish, change, or hide a public map entry', async () => {
+  config.AUTH_PRIVILEGED_MFA_REQUIRED = true;
+  const entry = { placeName: 'Ridge', latitude: 36, longitude: 44, published: true };
+  const requests = [
+    { method: 'POST', url: '/api/v1/map/entries', payload: entry, status: 201, action: map.save },
+    {
+      method: 'PATCH',
+      url: `/api/v1/map/entries/${mapId}`,
+      payload: entry,
+      status: 200,
+      action: map.save,
+    },
+    { method: 'POST', url: `/api/v1/map/entries/${mapId}/hide`, status: 201, action: map.hide },
+  ] as const;
+  try {
+    for (const { status, action, ...write } of requests) {
+      action.mockClear();
+      const request = { ...write, headers: { 'x-csrf-token': csrf } };
+      const denied = await app.inject({
+        ...request,
+        cookies: { gk_session: 'teacher', gk_csrf: csrf },
+      });
+      expect(denied.statusCode).toBe(403);
+      expect(action).not.toHaveBeenCalled();
+      const allowed = await app.inject({
+        ...request,
+        cookies: { gk_session: 'verified-teacher', gk_csrf: csrf },
+      });
+      expect(allowed.statusCode).toBe(status);
+      expect(action).toHaveBeenCalledTimes(1);
+    }
+  } finally {
+    config.AUTH_PRIVILEGED_MFA_REQUIRED = false;
+  }
 });
 
 it('checks map eligibility before every video request and streams approved byte ranges', async () => {

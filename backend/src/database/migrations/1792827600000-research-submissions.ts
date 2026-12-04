@@ -40,6 +40,9 @@ export class ResearchSubmissions1792827600000 implements MigrationInterface {
         IF EXISTS (SELECT 1 FROM research_submissions) OR EXISTS (SELECT 1 FROM media_assets WHERE research_upload) THEN
           RAISE EXCEPTION 'Research submission history must be preserved';
         END IF;
+        IF EXISTS (SELECT 1 FROM research_publications WHERE research_type IS NOT NULL) THEN
+          RAISE EXCEPTION 'Research publication types must be preserved';
+        END IF;
       END $$;
       DROP TABLE research_submissions;
       ALTER TABLE research_publications DROP COLUMN research_type;

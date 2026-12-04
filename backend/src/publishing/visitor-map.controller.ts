@@ -15,7 +15,12 @@ import {
 import type { FastifyReply } from 'fastify';
 import type { Readable } from 'node:stream';
 import { Permission } from '../identity/access-control';
-import { CurrentAuth, Public, RequirePermissions } from '../identity/access.decorators';
+import {
+  CurrentAuth,
+  HighRiskAction,
+  Public,
+  RequirePermissions,
+} from '../identity/access.decorators';
 import type { AuthContext } from '../identity/auth-context';
 import { CreateMediaUploadDto } from '../media/dto/create-media-upload.dto';
 import { MediaService } from '../media/media.service';
@@ -63,12 +68,14 @@ export class ManagedVisitorMapController {
   }
 
   @Post('entries')
+  @HighRiskAction()
   @Header('Cache-Control', noStore)
   create(@CurrentAuth() auth: AuthContext, @Body() input: SaveMapEntryDto) {
     return this.map.save(auth, input);
   }
 
   @Patch('entries/:id')
+  @HighRiskAction()
   @Header('Cache-Control', noStore)
   update(
     @CurrentAuth() auth: AuthContext,
@@ -79,6 +86,7 @@ export class ManagedVisitorMapController {
   }
 
   @Post('entries/:id/hide')
+  @HighRiskAction()
   @Header('Cache-Control', noStore)
   hide(@CurrentAuth() auth: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
     return this.map.hide(auth, id);

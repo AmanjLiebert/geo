@@ -23,6 +23,14 @@ Implemented in the existing `codex/visitor-map` working copy based on `4f81f2d`.
 - The frontend production dependency scan reported zero findings. The backend scan reported zero High or Critical findings, with ten Moderate and two Low entries remaining. Both satisfy the existing High/Critical CI gate.
 - Changed backend files passed Prettier. The full backend formatter still flags 11 pre-existing files after accounting for Windows line endings. CI runs its integration checks before this existing formatting gate.
 
+## Independent review corrections
+
+Scope: close the rollback and map visibility findings on PR #1. Keep the existing schema on upgrade, public content rules, user roles, and UI. Use the existing configured privileged MFA policy for map writes. A downgrade must stop before dropping stored research metadata. Verification uses the map HTTP fixtures and a disposable research PostGIS database. Production data, credentials, and server configuration are outside this correction.
+
+- Map create, update, and hide now use the configured privileged MFA guard. The HTTP regression checks rejected and accepted staff sessions for all three routes.
+- The research submission downgrade now rejects standalone publication type metadata before dropping any schema objects. The PostGIS regression asserts that the stored value is preserved.
+- Local focused tests passed (12), as did backend TypeScript and formatting. The three research PostGIS tests require the disposable integration database in CI.
+
 ## Release verification still required
 
 Review the critical diff independently. Exercise Google and configured staff MFA with a controlled account and verify the intended deployment's private storage, scanner, headers, archived publication behavior, monitored privacy contact, and rollback. Install the configured Tesseract language data on the target. OCR makes visible text available and flags its limits. Figures, equations and complex reading order require reviewed equivalents where the publication depends on them. No data migration is introduced by this task.

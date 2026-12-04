@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { DataSource } from 'typeorm';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import type { Environment } from '../config/environment';
+import { ResearchSubmissions1792827600000 } from '../database/migrations/1792827600000-research-submissions';
 import { UserRole, UserStatus } from '../identity/access-control';
 import { AccessGuard } from '../identity/access.guard';
 import type { AuthContext } from '../identity/auth-context';
@@ -207,6 +208,35 @@ afterAll(async () => {
   storage.close();
   scanner.close();
 });
+
+it.skipIf(!connectionString)(
+  'refuses rollback with type metadata on a standalone publication',
+  async () => {
+    const runner = database.createQueryRunner();
+    await runner.startTransaction();
+    try {
+      const id = randomUUID();
+      await runner.query(
+        `INSERT INTO research_publications (id, stable_id, owner_user_id, rights_statement, research_type)
+       VALUES ($1, $2, $3, 'Synthetic fixture', 'Field report')`,
+        [id, randomUUID(), actors.teacher.id],
+      );
+      await runner.query('SAVEPOINT before_research_rollback');
+      await expect(new ResearchSubmissions1792827600000().down(runner)).rejects.toThrow(
+        'Research publication types must be preserved',
+      );
+      await runner.query('ROLLBACK TO SAVEPOINT before_research_rollback');
+      const publications = await runner.query(
+        'SELECT research_type FROM research_publications WHERE id = $1',
+        [id],
+      );
+      expect(publications).toEqual([{ research_type: 'Field report' }]);
+    } finally {
+      await runner.rollbackTransaction();
+      await runner.release();
+    }
+  },
+);
 
 function samplePdf(pageCount = 2) {
   const contents = '0 0 40 40 re f\nBT /F1 16 Tf 30 130 Td (Synthetic geology) Tj ET\n';
