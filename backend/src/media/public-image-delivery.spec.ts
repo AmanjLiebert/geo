@@ -42,13 +42,11 @@ function setup() {
     {} as JobQueueService,
   );
   const client = (service as unknown as { client: S3Client }).client;
-  const send = vi
-    .spyOn(client, 'send')
-    .mockResolvedValue({
-      Body: Readable.from('image'),
-      ContentType: 'image/webp',
-      ContentLength: 5,
-    } as never);
+  const send = vi.spyOn(client, 'send').mockResolvedValue({
+    Body: Readable.from('image'),
+    ContentType: 'image/webp',
+    ContentLength: 5,
+  } as never);
   return { service, state, query, send };
 }
 

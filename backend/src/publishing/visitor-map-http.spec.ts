@@ -85,17 +85,30 @@ afterAll(async () => {
 
 it('validates the public browse options without extending managed browse', async () => {
   const url = '/api/v1/public/map/entries';
-  const response = await app.inject({ method: 'GET', url: url + '?content=image&sort=name&bounds=43,35,45,37' });
+  const response = await app.inject({
+    method: 'GET',
+    url: url + '?content=image&sort=name&bounds=43,35,45,37',
+  });
   expect(response.statusCode).toBe(200);
-  expect(map.listPublic).toHaveBeenLastCalledWith(expect.objectContaining({
-    content: 'image', sort: 'name', bounds: '43,35,45,37',
-  }));
+  expect(map.listPublic).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      content: 'image',
+      sort: 'name',
+      bounds: '43,35,45,37',
+    }),
+  );
   for (const query of ['content=anything', 'sort=unknown', 'bounds=bad', 'entry=invalid']) {
     expect((await app.inject({ method: 'GET', url: url + '?' + query })).statusCode).toBe(400);
   }
-  expect((await app.inject({
-    method: 'GET', url: '/api/v1/map/entries?content=image', cookies: { gk_session: 'teacher' },
-  })).statusCode).toBe(400);
+  expect(
+    (
+      await app.inject({
+        method: 'GET',
+        url: '/api/v1/map/entries?content=image',
+        cookies: { gk_session: 'teacher' },
+      })
+    ).statusCode,
+  ).toBe(400);
 });
 
 it('allows public browse and requires a staff role, valid CSRF and valid input for editing', async () => {

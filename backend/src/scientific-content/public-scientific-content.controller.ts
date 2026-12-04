@@ -65,7 +65,11 @@ export class PublicScientificContentController {
       query.offset ?? 0,
       query.category,
       query.q,
-      { type: query.type, direct: query.scope === 'direct', includeTypes: query.include === 'types' },
+      {
+        type: query.type,
+        direct: query.scope === 'direct',
+        includeTypes: query.include === 'types',
+      },
     );
   }
 

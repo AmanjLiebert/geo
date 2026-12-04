@@ -132,16 +132,19 @@ describe('public scientific HTTP boundary', () => {
     expect(sessions.authenticate).not.toHaveBeenCalled();
   });
 
-  it.each(['sample-record', 'a'.repeat(160)])('resolves a signed-out public record by its catalogue path: %s', async (slug) => {
-    const response = await app.inject({
-      method: 'GET',
-      url: `/api/v1/public/scientific/records/by-slug?category=rocks&slug=${slug}`,
-    });
-    expect(response.statusCode).toBe(200);
-    expect(response.json()).toEqual({ publicId });
-    expect(content.getRecordBySlug).toHaveBeenCalledWith('rocks', slug, 'en');
-    expect(sessions.authenticate).not.toHaveBeenCalled();
-  });
+  it.each(['sample-record', 'a'.repeat(160)])(
+    'resolves a signed-out public record by its catalogue path: %s',
+    async (slug) => {
+      const response = await app.inject({
+        method: 'GET',
+        url: `/api/v1/public/scientific/records/by-slug?category=rocks&slug=${slug}`,
+      });
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({ publicId });
+      expect(content.getRecordBySlug).toHaveBeenCalledWith('rocks', slug, 'en');
+      expect(sessions.authenticate).not.toHaveBeenCalled();
+    },
+  );
 
   it('rejects malformed category paths and record public IDs', async () => {
     const badSlug = await app.inject({

@@ -152,7 +152,11 @@ it.skipIf(!testDatabase)(
     );
     await expect(map.save(otherTeacher, source)).rejects.toThrow('saved public location');
     const recordEntry = await map.save(owner, source);
-    const videoEntry = await map.save(owner, { ...source, placeName: tag + ' video', mediaId: video });
+    const videoEntry = await map.save(owner, {
+      ...source,
+      placeName: tag + ' video',
+      mediaId: video,
+    });
     const published = await map.listPublic({ q: tag });
     expect(published.items).toHaveLength(2);
     expect(published.items.find(({ id }) => id === videoEntry.id)).toMatchObject({
@@ -165,12 +169,15 @@ it.skipIf(!testDatabase)(
     expect(JSON.stringify(published)).not.toContain('processed/');
     const scoped = await map.listPublic({ q: tag, bounds: '43,35,45,37', sort: 'name', limit: 1 });
     expect(scoped).toMatchObject({ items: [{ id: recordEntry.id }], total: 2, hasMore: true });
-    await expect(map.listPublic({ q: tag, content: 'video', bounds: '43,35,45,37' }))
-      .resolves.toMatchObject({ items: [{ id: videoEntry.id }], total: 1 });
-    await expect(map.listPublic({ entry: recordEntry.id, bounds: '50,35,51,37' }))
-      .resolves.toMatchObject({ items: [], total: 0 });
-    await expect(map.listPublic({ entry: recordEntry.id }))
-      .resolves.toMatchObject({ items: [{ id: recordEntry.id, approximate: true }] });
+    await expect(
+      map.listPublic({ q: tag, content: 'video', bounds: '43,35,45,37' }),
+    ).resolves.toMatchObject({ items: [{ id: videoEntry.id }], total: 1 });
+    await expect(
+      map.listPublic({ entry: recordEntry.id, bounds: '50,35,51,37' }),
+    ).resolves.toMatchObject({ items: [], total: 0 });
+    await expect(map.listPublic({ entry: recordEntry.id })).resolves.toMatchObject({
+      items: [{ id: recordEntry.id, approximate: true }],
+    });
     await expect(map.publicMedia(videoEntry.id, 'video')).resolves.toBe(video);
     await expect(map.hide(otherTeacher, videoEntry.id)).rejects.toThrow('Map entry not found');
     await expect(map.save(otherTeacher, source, recordEntry.id)).rejects.toThrow(
@@ -217,7 +224,9 @@ it.skipIf(!testDatabase)(
     );
     expect((await map.listManaged(owner, { q: tag })).items).toHaveLength(3);
     const drafts = await map.listManaged(owner, { q: tag, status: 'draft' });
-    expect(drafts.items).toContainEqual(expect.objectContaining({ id: draft.id, published: false }));
+    expect(drafts.items).toContainEqual(
+      expect.objectContaining({ id: draft.id, published: false }),
+    );
     expect(drafts.hasMore).toBe(false);
     await expect(map.listManaged(owner, { q: tag, status: 'unavailable' })).resolves.toMatchObject({
       items: [{ id: videoEntry.id, visible: false }],

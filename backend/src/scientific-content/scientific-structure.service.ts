@@ -343,7 +343,7 @@ export class ScientificStructureService {
         if (!images[0]) throw new BadRequestException('Choose an image uploaded by your account.');
       }
       const types = await manager.query<Array<{ type_id: string; version_id: string }>>(
-          `SELECT rt.id AS type_id, tv.id AS version_id FROM record_types rt JOIN record_templates t ON t.record_type_id = rt.id AND t.stable_key = 'general_geological_record_template' JOIN template_versions tv ON tv.template_id = t.id AND tv.status = 'active' WHERE rt.stable_key = 'general_geological_record' AND rt.status = 'active'`,
+        `SELECT rt.id AS type_id, tv.id AS version_id FROM record_types rt JOIN record_templates t ON t.record_type_id = rt.id AND t.stable_key = 'general_geological_record_template' JOIN template_versions tv ON tv.template_id = t.id AND tv.status = 'active' WHERE rt.stable_key = 'general_geological_record' AND rt.status = 'active'`,
       );
       if (!types[0]) throw new ConflictException('The general record form is unavailable.');
       await manager.query(

@@ -119,12 +119,16 @@ export class VisitorMapService {
 
   async listPublic(query: PublicMapListQueryDto) {
     const [limit, offset, q] = pagination(query);
-    const [west = NaN, south = NaN, east = NaN, north = NaN] = query.bounds?.split(',').map(Number) ?? [];
-    if (query.bounds && (
-      ![west, east].every((value) => Number.isFinite(value) && Math.abs(value) <= 180)
-      || ![south, north].every((value) => Number.isFinite(value) && Math.abs(value) <= 85)
-      || south >= north || west === east
-    )) throw new BadRequestException('Invalid map bounds.');
+    const [west = NaN, south = NaN, east = NaN, north = NaN] =
+      query.bounds?.split(',').map(Number) ?? [];
+    if (
+      query.bounds &&
+      (![west, east].every((value) => Number.isFinite(value) && Math.abs(value) <= 180) ||
+        ![south, north].every((value) => Number.isFinite(value) && Math.abs(value) <= 85) ||
+        south >= north ||
+        west === east)
+    )
+      throw new BadRequestException('Invalid map bounds.');
     const rows = await this.database.query<MapRow[]>(
       `${publicEntries} SELECT *, count(*) OVER ()::int AS total FROM eligible
        WHERE strpos(lower(concat_ws(' ', place_name, record_title, description)), lower($3)) > 0
@@ -137,9 +141,18 @@ export class VisitorMapService {
          ))
        ORDER BY CASE WHEN $10::boolean THEN lower(place_name) END,
          updated_at DESC, id LIMIT $1 OFFSET $2`,
-      [limit + 1, offset, q, query.content ?? null, query.entry ?? null,
-        query.bounds ? west : null, query.bounds ? south : null,
-        query.bounds ? east : null, query.bounds ? north : null, query.sort === 'name'],
+      [
+        limit + 1,
+        offset,
+        q,
+        query.content ?? null,
+        query.entry ?? null,
+        query.bounds ? west : null,
+        query.bounds ? south : null,
+        query.bounds ? east : null,
+        query.bounds ? north : null,
+        query.sort === 'name',
+      ],
     );
     return {
       items: rows.slice(0, limit).map((row) => ({
