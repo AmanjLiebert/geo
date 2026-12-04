@@ -492,7 +492,7 @@ export function RecordEditor({ mode, recordId, returnTo, initialCategoryId, init
     <div className={styles.editorWorkspace} data-dashboard-editor>
       {/* Page Header */}
       <header className={styles.header}>
-        <Link href={recordsHref} className={mode === "create" ? styles.setupBack : styles.backLink} onClick={confirmLeavingRecord}>
+        <Link data-ui-action="back" href={recordsHref} className={mode === "create" ? styles.setupBack : styles.backLink} onClick={confirmLeavingRecord}>
           <ArrowLeft size={16} aria-hidden="true" /> Records
         </Link>
         <div className={styles.headerMain}>

@@ -33,6 +33,8 @@
   text-transform: uppercase;
 }
 
+.imageFrameCompact .imagePlaceholder { padding: 4px; }
+
 .imageFieldset {
   margin: 0;
   padding: 18px;

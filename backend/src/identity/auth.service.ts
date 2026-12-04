@@ -280,9 +280,10 @@ export class AuthService {
   private assertMfaForPrivilegedRole(identity: VerifiedIdentity, role: UserRole): void {
     const required = this.config.get('AUTH_PRIVILEGED_MFA_REQUIRED', { infer: true });
     if (required && role !== UserRole.VISITOR && !identity.mfaVerified) {
-      throw new ForbiddenException(
-        'Multi-factor verification is required for privileged accounts.',
-      );
+      throw new ForbiddenException({
+        code: 'mfa_required',
+        message: 'Multi-factor verification is required for privileged accounts.',
+      });
     }
   }
 

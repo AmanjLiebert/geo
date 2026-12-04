@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { mapPublicCategories, mapPublicRecordDetail } from "@/content/public-explore";
 import type { PublicCategory, PublicRecordDetail } from "@/lib/public-scientific-api";
 import { ExploreBrowser } from "./explore-browser";
+import { AuthProvider } from "./auth-provider";
 import { parseExploreQuery } from "./explore-utils";
 
 const root: PublicCategory = {
@@ -49,12 +50,13 @@ const collections = mapPublicCategories(publicCategories).map((category, index) 
 describe("visitor record reading path", () => {
   it("keeps the authored data, evidence and filtered return link in the rendered reader", () => {
     const bundle = mapPublicRecordDetail(detail, [root, child]);
-    const html = renderToStaticMarkup(createElement(ExploreBrowser, {
+    const reader = createElement(ExploreBrowser, {
       collections, category: collections[0].category,
       query: parseExploreQuery({ q: "granite", page: "2" }),
       bundle, position: 2, total: 3,
       next: { name: "Next sample", href: "/explore/rocks/next?q=granite" },
-    }));
+    });
+    const html = renderToStaticMarkup(createElement(AuthProvider, null, reader));
     expect(html).toContain('<h1 id="record-title">Granite sample</h1>');
     expect(html).toContain("Description of the specimen.");
     expect(html).toContain("Observed structures");

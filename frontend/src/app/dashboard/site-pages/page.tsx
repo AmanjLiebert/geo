@@ -131,7 +131,7 @@ export default function DashboardSitePagesPage() {
           </div>
           <p className={styles.errorText}>You do not have access to this area.</p>
           <div className={styles.actionRow}>
-            <Link href="/dashboard" className={styles.button}>
+            <Link data-ui-action="secondary" href="/dashboard" className={styles.button}>
               Return to dashboard
             </Link>
           </div>
@@ -199,7 +199,7 @@ export default function DashboardSitePagesPage() {
               </div>
               <p className={styles.errorText}>{error.message}</p>
               <div className={styles.actionRow}>
-                <Link href="/account" className={styles.button}>
+                <Link data-ui-action="secondary" href="/account" className={styles.button}>
                   Sign in
                 </Link>
               </div>
@@ -214,7 +214,7 @@ export default function DashboardSitePagesPage() {
               </div>
               <p className={styles.errorText}>{error.message}</p>
               <div className={styles.actionRow}>
-                <Link href="/dashboard" className={styles.button}>
+                <Link data-ui-action="secondary" href="/dashboard" className={styles.button}>
                   Return to dashboard
                 </Link>
               </div>
@@ -229,7 +229,7 @@ export default function DashboardSitePagesPage() {
               </div>
               <p className={styles.errorText}>{error.message}</p>
               <div className={styles.actionRow}>
-                <button type="button" onClick={handleRetry} className={styles.button}>
+                <button data-ui-action="secondary" type="button" onClick={handleRetry} className={styles.button}>
                   <RotateCcw aria-hidden="true" />
                   Retry request
                 </button>
@@ -247,7 +247,7 @@ export default function DashboardSitePagesPage() {
                 </div>
                 <p className={styles.errorText}>{error.message}</p>
                 <div className={styles.actionRow}>
-                  <button type="button" onClick={handleRetry} className={styles.button}>
+                  <button data-ui-action="secondary" type="button" onClick={handleRetry} className={styles.button}>
                     <RotateCcw aria-hidden="true" />
                     Retry request
                   </button>
@@ -270,7 +270,7 @@ export default function DashboardSitePagesPage() {
           </p>
           {statusFilter !== "all" && (
             <div className={styles.actionRow}>
-              <button
+              <button data-ui-action="secondary"
                 type="button"
                 onClick={() => handleFilterChange("all")}
                 className={styles.button}
@@ -350,7 +350,7 @@ export default function DashboardSitePagesPage() {
           </span>
 
           <div className={styles.paginationControls}>
-            <button
+            <button data-ui-action="pagination" data-ui-direction="previous"
               type="button"
               className={styles.button}
               onClick={() => handlePageChange(pagination.prevOffset)}
@@ -359,7 +359,7 @@ export default function DashboardSitePagesPage() {
             >
               Previous
             </button>
-            <button
+            <button data-ui-action="pagination" data-ui-direction="next"
               type="button"
               className={styles.button}
               onClick={() => handlePageChange(pagination.nextOffset)}

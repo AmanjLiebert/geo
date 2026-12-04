@@ -3,8 +3,9 @@
 import { useRef, useSyncExternalStore, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import Link from "@/components/safe-link";
-import { LogIn, Home, Lock } from "lucide-react";
+import { LogIn, Home, Lock, RefreshCw } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
+import { SessionSignInLink } from "@/components/session-sign-in-link";
 import { DashboardHeader } from "./dashboard-header";
 import { DashboardSidebar } from "./dashboard-sidebar";
 import { DashboardMobileNav } from "./dashboard-mobile-nav";
@@ -39,24 +40,24 @@ function DashboardLoading() {
 // Signed-out state
 // ---------------------------------------------------------------------------
 
-function DashboardSignedOut() {
+function DashboardSignedOut({ expired }: { expired: boolean }) {
   return (
     <main className={styles.statusPage} id="main-content" tabIndex={-1}>
       <div className={styles.statusCard}>
         <div className={`${styles.statusMark} ${styles.statusMarkShale}`} aria-hidden="true">
           <Lock />
         </div>
-        <h1 className={styles.statusTitle}>Sign in required</h1>
+        <h1 className={styles.statusTitle}>{expired ? "Your session expired" : "Sign in required"}</h1>
         <p className={styles.statusBody}>
           The Geo-Kurdistan scientific workspace is only available to signed-in teachers and
           administrators. Please sign in to continue.
         </p>
         <div className={styles.statusActions}>
-          <Link href="/account" className={styles.statusLink}>
+          <SessionSignInLink data-ui-action="primary" className={styles.statusLink}>
             <LogIn aria-hidden="true" />
             Sign in
-          </Link>
-          <Link href="/" className={styles.statusLinkGhost}>
+          </SessionSignInLink>
+          <Link data-ui-action="secondary" href="/" className={styles.statusLinkGhost}>
             <Home aria-hidden="true" />
             Public website
           </Link>
@@ -64,6 +65,20 @@ function DashboardSignedOut() {
       </div>
     </main>
   );
+}
+
+function DashboardUnavailable({ refreshing, refresh }: { refreshing: boolean; refresh: () => void }) {
+  return <main className={styles.statusPage} id="main-content" tabIndex={-1}>
+    <div className={styles.statusCard}>
+      <h1 className={styles.statusTitle}>We Couldn’t Check Your Session</h1>
+      <p className={styles.statusBody} role="status">Check your connection and try again to open the workspace.</p>
+      <div className={styles.statusActions}>
+        <button data-ui-action="primary" type="button" className={styles.statusLink} onClick={refresh} disabled={refreshing}>
+          <RefreshCw aria-hidden="true" />{refreshing ? "Checking…" : "Try Again"}
+        </button>
+      </div>
+    </div>
+  </main>;
 }
 
 // ---------------------------------------------------------------------------
@@ -88,11 +103,11 @@ function DashboardVisitorAccess() {
           administrator.
         </p>
         <div className={styles.statusActions}>
-          <Link href="/" className={styles.statusLink}>
+          <Link data-ui-action="primary" href="/" className={styles.statusLink}>
             <Home aria-hidden="true" />
             Public website
           </Link>
-          <Link href="/account" className={styles.statusLinkGhost}>
+          <Link data-ui-action="secondary" href="/account" className={styles.statusLinkGhost}>
             My account
           </Link>
         </div>
@@ -115,6 +130,8 @@ export function DashboardLayout({ role, children }: { role: "teacher" | "admin";
   );
   const triggerRef = useRef<HTMLButtonElement>(null);
   const isRecordsWorkspace = pathname.startsWith("/dashboard/records");
+  const isMapWorkspace = pathname === "/dashboard/map";
+  const isResearchWorkspace = pathname === "/dashboard/research" || pathname.startsWith("/dashboard/research/");
 
   function toggleSidebarPin() {
     setSidebarPinnedPreference(!sidebarPinnedExpanded);
@@ -145,7 +162,11 @@ export function DashboardLayout({ role, children }: { role: "teacher" | "admin";
         <main className={styles.main} id="main-content" tabIndex={-1}>
           <div
             className={
-              isRecordsWorkspace
+              isResearchWorkspace
+                ? `${styles.mainInner} ${styles.mainInnerResearch}`
+                : isMapWorkspace
+                ? `${styles.mainInner} ${styles.mainInnerFull}`
+                : isRecordsWorkspace
                 ? `${styles.mainInner} ${styles.mainInnerWide}`
                 : styles.mainInner
             }
@@ -184,14 +205,16 @@ export function DashboardLayout({ role, children }: { role: "teacher" | "admin";
  *   to the signed-out state safely.
  */
 export function DashboardShell({ children }: { children: ReactNode }) {
-  const { user, loading } = useAuth();
+  const { user, loading, status, refreshing, refresh } = useAuth();
 
   if (loading) {
     return <DashboardLoading />;
   }
 
   if (!user) {
-    return <DashboardSignedOut />;
+    return status === "unavailable"
+      ? <DashboardUnavailable refreshing={refreshing} refresh={() => void refresh()} />
+      : <DashboardSignedOut expired={status === "expired"} />;
   }
 
   if (user.role === "visitor") {

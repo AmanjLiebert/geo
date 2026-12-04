@@ -18,6 +18,8 @@ On your VPS, change these values in the same root `.env` **before building**:
 | `TRUST_PROXY` | `true` behind Caddy |
 | `AUTH_COOKIE_SECURE` | `true` |
 | `NEXT_PUBLIC_SITE_URL` | `https://your-domain.com` |
+| `PUBLIC_SITE_INDEXING` | `false` for previews. Set `true` before building an approved indexable release. |
+| `PRIVACY_CONTACT_EMAIL` | Monitored public privacy address. Keeps the deletion contact available during About page outages. |
 | `CORS_ORIGINS` | `https://your-domain.com` |
 | `NEXT_PUBLIC_API_BASE_URL` | empty |
 | `AUTH_FIREBASE_SERVICE_ACCOUNT_PATH` | protected JSON path on that server |
@@ -59,7 +61,9 @@ your-domain.com {
 }
 ```
 
-Validate the host Caddyfile before reloading. Only Caddy exposes public 80/443. PostgreSQL/PostGIS, ClamAV, Poppler and FFmpeg must already be configured. Keep application, database and scanner ports private. Enable Google sign-in in Firebase and authorize the exact domain. Configure private media-bucket upload CORS for that HTTPS origin.
+Validate the host Caddyfile before reloading. Only Caddy exposes public 80/443. PostgreSQL/PostGIS, ClamAV, Poppler, FFmpeg, and Tesseract with English data must already be configured. Keep application, database and scanner ports private. Enable Google sign-in in Firebase and authorize the exact domain. Configure private media-bucket upload CORS for that HTTPS origin.
+
+The API serves research page text through the same permission and publication checks as the approved page image. Install the matching Tesseract data before selecting additional language codes in `MEDIA_RESEARCH_OCR_LANGUAGES`. Verify “Page Text” on a public PDF and an authorized private review before release.
 
 PM2 production uses API `127.0.0.1:4200` and frontend `127.0.0.1:3200`; local dev remains on 4000/3000. Check `sudo ss -lntp | grep -E ':(4200|3200)\b'` before startup to confirm those ports are unused. Restart only the three Geo-Kurdistan processes through `pm2 restart ecosystem.config.cjs --env production --update-env`, then save. Preserve other Caddy sites and validate with Caddy's existing service environment if it uses DNS-provider credentials. An empty Cloudflare token is a separate configuration issue; changing application ports does not repair it.
 

@@ -89,9 +89,18 @@ interface SavedRecordRow {
   stable_id: string;
   slug: string | null;
   title: string | null;
+  category_slug: string;
   saved_at: Date;
   updated_at: Date;
 }
+
+const saveableRecords = `FROM scientific_records r
+  JOIN categories c ON c.id = r.category_id AND c.status = 'active' AND c.publication_status = 'published'
+  LEFT JOIN categories parent ON parent.id = c.parent_id
+  JOIN record_types rt ON rt.id = r.record_type_id AND rt.status = 'active'
+  JOIN record_translations t ON t.record_id = r.id AND t.locale = 'en' AND t.status = 'published'`;
+const saveableStatus = `r.status = 'published'
+  AND (parent.id IS NULL OR (parent.status = 'active' AND parent.publication_status = 'published'))`;
 
 @Injectable()
 export class RecordsService {
@@ -100,13 +109,7 @@ export class RecordsService {
     private readonly trust: ScientificTrustService,
   ) {}
 
-  async list(
-    limit = 50,
-    offset = 0,
-    status?: string,
-    query?: string,
-    categorySlug?: string,
-  ) {
+  async list(limit = 50, offset = 0, status?: string, query?: string, categorySlug?: string) {
     const safeLimit = Math.min(Math.max(limit, 1), 100);
     const safeOffset = Math.max(offset, 0);
     const values: unknown[] = [safeLimit, safeOffset];
@@ -134,12 +137,8 @@ export class RecordsService {
     if (categorySlug) {
       values.push(categorySlug);
       countValues.push(categorySlug);
-      conditions.push(
-        'r.category_id IN (SELECT id FROM selected_category_branch)',
-      );
-      countConditions.push(
-        'r.category_id IN (SELECT id FROM selected_category_branch)',
-      );
+      conditions.push('r.category_id IN (SELECT id FROM selected_category_branch)');
+      countConditions.push('r.category_id IN (SELECT id FROM selected_category_branch)');
     }
     const whereClause = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
     const countWhereClause = countConditions.length ? `WHERE ${countConditions.join(' AND ')}` : '';
@@ -698,17 +697,12 @@ export class RecordsService {
   async listSaved(userId: string) {
     const rows = (await this.dataSource.query(
       `
-        SELECT r.id, r.stable_id, r.slug, t.title, sr.created_at AS saved_at, r.updated_at
-        FROM saved_records sr
-        JOIN scientific_records r ON r.id = sr.record_id AND r.status = 'published'
-        LEFT JOIN LATERAL (
-          SELECT title FROM record_translations
-          WHERE record_id = r.id AND status = 'published'
-          ORDER BY CASE WHEN locale = 'en' THEN 0 ELSE 1 END, locale
-          LIMIT 1
-        ) t ON true
-        WHERE sr.user_id = $1
-        ORDER BY sr.created_at DESC
+        SELECT r.id, r.stable_id, r.slug, t.title, c.slug AS category_slug,
+          sr.created_at AS saved_at, r.updated_at
+        ${saveableRecords}
+        JOIN saved_records sr ON sr.record_id = r.id AND sr.user_id = $1
+        WHERE ${saveableStatus}
+        ORDER BY sr.created_at DESC, r.id
       `,
       [userId],
     )) as unknown as SavedRecordRow[];
@@ -718,10 +712,42 @@ export class RecordsService {
         stableId: row.stable_id,
         slug: row.slug,
         title: row.title,
+        categorySlug: row.category_slug,
         savedAt: row.saved_at.toISOString(),
         updatedAt: row.updated_at.toISOString(),
       })),
     };
+  }
+
+  async savedStatus(userId: string, publicId: string) {
+    const [row] = await this.dataSource.query<Array<{ saved: boolean }>>(
+      `SELECT EXISTS (SELECT 1 FROM saved_records sr WHERE sr.user_id = $1 AND sr.record_id = r.id) AS saved
+       ${saveableRecords} WHERE r.stable_id = $2 AND ${saveableStatus}`,
+      [userId, publicId],
+    );
+    if (!row) throw new NotFoundException('Published record not found.');
+    return row;
+  }
+
+  async savePublic(userId: string, publicId: string) {
+    const [row] = await this.dataSource.query<Array<{ found: boolean }>>(
+      `WITH eligible AS (SELECT r.id ${saveableRecords} WHERE r.stable_id = $2 AND ${saveableStatus}),
+       saved AS (INSERT INTO saved_records (user_id, record_id)
+         SELECT $1, id FROM eligible ON CONFLICT DO NOTHING)
+       SELECT EXISTS (SELECT 1 FROM eligible) AS found`,
+      [userId, publicId],
+    );
+    if (!row?.found) throw new NotFoundException('Published record not found.');
+    return { saved: true } as const;
+  }
+
+  async unsavePublic(userId: string, publicId: string) {
+    await this.dataSource.query(
+      `DELETE FROM saved_records sr USING scientific_records r
+       WHERE r.stable_id = $2 AND sr.record_id = r.id AND sr.user_id = $1`,
+      [userId, publicId],
+    );
+    return { saved: false } as const;
   }
 
   async save(userId: string, recordId: string): Promise<{ saved: true }> {
@@ -782,7 +808,10 @@ export class RecordsService {
     return rows[0];
   }
 
-  private assertExpectedTemplate(classification: ClassificationRow | null, expected?: string): void {
+  private assertExpectedTemplate(
+    classification: ClassificationRow | null,
+    expected?: string,
+  ): void {
     if (expected && classification?.template_version_id !== expected) {
       throw new ConflictException('The record form changed. Reload the editor before saving.');
     }

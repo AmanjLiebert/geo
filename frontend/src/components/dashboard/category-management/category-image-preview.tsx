@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { Image as ImageIcon, ImageOff } from "lucide-react";
 import { useEffect, useState } from "react";
 import { getCategoryImagePreviewUrl } from "@/lib/category-management-api";
 import styles from "./category-management.module.css";
@@ -26,6 +27,11 @@ export function CategoryImagePreview({
     : isCurrent
       ? view.state
       : "loading";
+  const placeholder = state === "loading"
+    ? "Loading image…"
+    : mediaAssetId
+      ? "Image processing"
+      : "No image";
 
   useEffect(() => {
     let active = true;
@@ -55,18 +61,19 @@ export function CategoryImagePreview({
           src={url}
           alt={alt}
           fill
-          sizes={compact ? "144px" : "(max-width: 760px) 100vw, 420px"}
+          sizes={compact ? "48px" : "(max-width: 760px) 100vw, 420px"}
           unoptimized
           className={styles.image}
           onError={() => setView({ mediaAssetId: mediaAssetId ?? "", url: null, state: "unavailable" })}
         />
       ) : (
-        <div className={styles.imagePlaceholder} role="status">
-          {state === "loading"
-            ? "Loading image…"
-            : mediaAssetId
-              ? "Image processing"
-              : "No image"}
+        <div className={styles.imagePlaceholder} role="status" title={compact ? placeholder : undefined}>
+          {compact ? (
+            <>
+              {state === "loading" ? <ImageIcon size={18} aria-hidden="true" /> : <ImageOff size={18} aria-hidden="true" />}
+              <span className="sr-only">{placeholder}</span>
+            </>
+          ) : placeholder}
         </div>
       )}
     </div>

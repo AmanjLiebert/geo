@@ -1,5 +1,5 @@
-import { getResearchLibrary } from "@/content/research-library";
 import type { SearchResult } from "@/content/types";
+import { listPublicResearch } from "./public-research-api";
 import {
   getPublicRecord,
   listPublicRecords,
@@ -9,7 +9,7 @@ import {
 } from "./public-scientific-api";
 
 export function readPublicSearchFilters(params: URLSearchParams) {
-  const read = (key: string) => (params.get(key) ?? "").trim().slice(0, 120);
+  const read = (key: string) => (params.get(key) ?? "").replace(/\p{Cc}/gu, "").trim().slice(0, 120);
   const type = read("type");
   return {
     q: read("q"),
@@ -59,6 +59,7 @@ async function findRecords(filters: PublicSearchFilters, maximum?: number) {
 export async function searchPublicArchive(filters: PublicSearchFilters, maximum?: number) {
   const results: SearchResult[] = [];
   let recordsUnavailable = false;
+  let researchUnavailable = false;
   if (filters.type !== "research") {
     try {
       for (const record of await findRecords(filters, maximum)) {
@@ -77,20 +78,29 @@ export async function searchPublicArchive(filters: PublicSearchFilters, maximum?
       recordsUnavailable = true;
     }
   }
-  if (filters.type === "research" && !filters.age && !filters.formation) {
-    for (const { publication } of getResearchLibrary()) {
-      if (!matches([publication.title, publication.abstract, publication.location, publication.authors, publication.topic].join(" "), filters.q) ||
-          !matches(publication.location, filters.region)) continue;
-      results.push({
-        kind: "research",
-        slug: publication.slug,
-        title: publication.title,
-        context: `Research showcase · ${publication.type}`,
-        summary: publication.abstract,
-        href: `/research/${publication.slug}`,
-        image: publication.image,
-      });
+  if (filters.type === "research" && !filters.region && !filters.age && !filters.formation) {
+    try {
+      const publications = [];
+      let hasMore = false;
+      do {
+        const page = await listPublicResearch(filters.q, publications.length);
+        publications.push(...page.items);
+        hasMore = page.hasMore && page.items.length > 0 && publications.length < (maximum ?? 100);
+      } while (hasMore);
+      for (const publication of publications.slice(0, maximum ?? 100)) {
+        results.push({
+          kind: "research",
+          slug: publication.publicId,
+          title: publication.title,
+          context: publication.researchType,
+          summary: publication.author,
+          href: `/research/${publication.publicId}`,
+          image: { src: "", alt: "", caption: "" },
+        });
+      }
+    } catch {
+      researchUnavailable = true;
     }
   }
-  return { results, recordsUnavailable };
+  return { results, recordsUnavailable, researchUnavailable };
 }

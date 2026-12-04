@@ -337,7 +337,7 @@ export class ScientificStructureService {
       }
       if (input.imageMediaAssetId) {
         const images = await manager.query<Array<{ id: string }>>(
-          `SELECT id FROM media_assets WHERE id = $1 AND owner_user_id = $2 AND media_kind = 'image' AND processing_status NOT IN ('rejected', 'archived', 'failed') FOR UPDATE`,
+          `SELECT id FROM media_assets WHERE id = $1 AND owner_user_id = $2 AND NOT map_upload AND media_kind = 'image' AND processing_status NOT IN ('rejected', 'archived', 'failed') FOR UPDATE`,
           [input.imageMediaAssetId, actorUserId],
         );
         if (!images[0]) throw new BadRequestException('Choose an image uploaded by your account.');
@@ -406,7 +406,7 @@ export class ScientificStructureService {
         input.imageMediaAssetId !== drafts[0]?.image_media_asset_id
       ) {
         const images = await manager.query<Array<{ id: string }>>(
-          `SELECT id FROM media_assets WHERE id = $1 AND owner_user_id = $2 AND media_kind = 'image' AND processing_status NOT IN ('rejected', 'archived', 'failed') FOR UPDATE`,
+          `SELECT id FROM media_assets WHERE id = $1 AND owner_user_id = $2 AND NOT map_upload AND media_kind = 'image' AND processing_status NOT IN ('rejected', 'archived', 'failed') FOR UPDATE`,
           [input.imageMediaAssetId, actorUserId],
         );
         if (!images[0]) throw new BadRequestException('Choose an image uploaded by your account.');

@@ -57,6 +57,8 @@ Use one shared interface palette across the public site and dashboard. Build it 
 
 Use neutral tokens for text, borders, and general surfaces. Status and map data colours retain consistent meanings of their own. Pair meaningful colour with a visible label, icon, shape, or other cue, and check contrast in default and interactive states.
 
+Use the shared action styles for public and dashboard controls. Previous and Next use ochre with directional chevrons and a 44px minimum target, including when pagination is implemented with links. Use limestone for ordinary secondary actions, iron for primary actions, and a distinct outline for destructive actions. Inline references and site navigation keep their link styling. Use the compact square treatment for familiar icon-only controls with accessible names.
+
 ## Canonical tokens
 
 Runtime tokens in `frontend/src/app/globals.css` are canonical:

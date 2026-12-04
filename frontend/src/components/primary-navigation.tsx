@@ -6,10 +6,8 @@ import {
   GeoArchiveIcon,
   GeoHomeIcon,
   GeoMapIcon,
-  GeoNotebookIcon,
   GeoResearchIcon,
   GeoRockIcon,
-  GeoTagIcon,
 } from "@/components/geo-icons";
 
 export const navigationItems = [
@@ -17,8 +15,6 @@ export const navigationItems = [
   { href: "/explore", label: "Explore", match: "/explore", icon: GeoArchiveIcon },
   { href: "/maps", label: "Map", match: "/maps", icon: GeoMapIcon },
   { href: "/research", label: "Research", match: "/research", icon: GeoResearchIcon },
-  { href: "/field", label: "Field", match: "/field", icon: GeoNotebookIcon },
-  { href: "/shop", label: "Shop", match: "/shop", icon: GeoTagIcon },
   { href: "/about", label: "About", match: "/about", icon: GeoRockIcon },
 ] as const;
 

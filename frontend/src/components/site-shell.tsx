@@ -11,7 +11,7 @@ import { AccountNav } from "./account-nav";
 
 function BrutalBrand({ light = false }: { light?: boolean }) {
   return (
-    <Link className={`brutal-brand${light ? " brutal-brand-light" : " brutal-header-brand"}`} href="/" aria-label="Geo-Kurdistan home">
+    <Link className={`brutal-brand${light ? " brutal-brand-light" : " brutal-header-brand"}`} href="/">
       <Image className="brutal-brand-image" src={light ? "/brand/zagros-fold.svg" : "/brand/zagros-fold-reverse.svg"} alt="" width={40} height={40} priority={!light} />
       <span className="brutal-brand-copy"><strong translate="no">Geo-Kurdistan</strong><small>Geological archive</small></span>
     </Link>
@@ -57,13 +57,13 @@ export function SiteFooter() {
             <section>
               <h2>Catalogue</h2>
               <Link href="/explore">Published collections</Link>
+              <Link href="/maps">Geological map</Link>
               <Link href="/search">Search archive</Link>
             </section>
             <section>
-              <h2>In development</h2>
-              <Link href="/maps">Geological map</Link>
-              <Link href="/field">Field notes</Link>
-              <Link href="/shop">Study shop</Link>
+              <h2>Coming Later</h2>
+              <Link href="/field">Field Notes Preview</Link>
+              <Link href="/shop">Study Shop Preview</Link>
             </section>
             <section>
               <h2>Resources</h2>

@@ -57,19 +57,6 @@ export interface GeologicalRecord {
   sourceNote: string;
 }
 
-export interface ResearchPublication {
-  slug: string;
-  title: string;
-  authors: string;
-  year: string;
-  type: string;
-  topic: string;
-  location: string;
-  abstract: string;
-  image: MediaAsset;
-  status: RecordStatus;
-}
-
 export interface FieldObservation {
   slug: string;
   title: string;
@@ -127,21 +114,6 @@ export interface GeologicalRecordDetail {
   related: Array<{ slug: string; reason: string }>;
   media?: RecordMediaItem[];
   relatedRecords?: RelatedRecordItem[];
-}
-
-export interface ResearchSection {
-  id: string;
-  title: string;
-  paragraphs: string[];
-  figure?: MediaAsset;
-}
-
-export interface ResearchDocument {
-  publicationSlug: string;
-  readingTime: string;
-  sections: ResearchSection[];
-  references: ContentReference[];
-  relatedRecordSlugs: string[];
 }
 
 export interface FieldStory {

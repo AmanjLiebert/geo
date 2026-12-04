@@ -1,0 +1,5 @@
+# Local research preview seed
+
+Add exactly 50 labeled synthetic research publications to the active local Compose database so the visitor catalogue can be exercised across pages and research types. Include PDF previews and published summaries. The user explicitly authorized storage of these sample PDFs in the configured Backblaze bucket. Do not seed a hosted database, change application services or migrations, or alter unrelated records.
+
+Use the built-in private upload preparation, malware scanning, rendering, and research approval services. Use a separate, explicit seed command with scoped filenames, bounded concurrency, and resumable database checkpoints. The seed may create submission rows for these controlled fixtures without using public submission quotas. Preserve existing object keys, records, and audit history. Check local database identity, plan the exact count before applying, and verify public list and reader results. Recovery is to rerun the same manifest for incomplete fixtures. Removal, if requested later, uses the normal archive action without removing prior records or files.

@@ -374,7 +374,7 @@ function UsersDashboardContent() {
               aria-label="Invitation link"
               onFocus={(e) => e.target.select()}
             />
-            <button
+            <button data-ui-action="secondary"
               type="button"
               className={styles.copyButton}
               onClick={() => copyToClipboard(newInviteLink)}
@@ -392,7 +392,7 @@ function UsersDashboardContent() {
         <section className={styles.formCard} id="invite-form" aria-labelledby="invite-form-title">
           <div className={styles.formHeader}>
             <h2 className={styles.formTitle} id="invite-form-title" ref={inviteFormTitleRef} tabIndex={-1}>Create an invitation link</h2>
-            <button
+            <button data-ui-action="close"
               type="button"
               className={styles.closeButton}
               onClick={closeInvitationForm}
@@ -452,10 +452,10 @@ function UsersDashboardContent() {
             )}
 
             <div className={styles.formActions}>
-              <button type="submit" className={styles.primaryAction} disabled={formSubmitting}>
+              <button data-ui-action="primary" type="submit" className={styles.primaryAction} disabled={formSubmitting}>
                 {formSubmitting ? "Creating invitation link…" : "Create invitation link"}
               </button>
-              <button
+              <button data-ui-action="secondary"
                 type="button"
                 className={styles.secondaryAction}
                 onClick={closeInvitationForm}
@@ -514,7 +514,7 @@ function UsersDashboardContent() {
             <div className={styles.errorContent}>
               <h2 className={styles.errorTitle}>Could not load invitations</h2>
               <p className={styles.errorText}>{invitationsError}</p>
-              <button
+              <button data-ui-action="secondary"
                 type="button"
                 onClick={() => loadInvitations()}
                 className={styles.secondaryAction}
@@ -533,7 +533,7 @@ function UsersDashboardContent() {
               No invitations have been created yet. Generate an invitation to onboard a teacher
               or administrator without requiring a pre-existing account.
             </p>
-            <button
+            <button data-ui-action="primary"
               type="button"
               className={styles.primaryAction}
               onClick={openInvitationForm}
@@ -593,7 +593,7 @@ function UsersDashboardContent() {
                     <>
                       {confirmRevokeId === inv.id ? (
                         <div className={styles.confirmRevokeRow}>
-                          <button
+                          <button data-ui-action="destructive"
                             type="button"
                             className={styles.confirmYesButton}
                             disabled={revokingId === inv.id}
@@ -601,7 +601,7 @@ function UsersDashboardContent() {
                           >
                             {revokingId === inv.id ? "Revoking…" : "Yes, revoke"}
                           </button>
-                          <button
+                          <button data-ui-action="secondary"
                             type="button"
                             className={styles.confirmNoButton}
                             disabled={revokingId === inv.id}
@@ -611,7 +611,7 @@ function UsersDashboardContent() {
                           </button>
                         </div>
                       ) : (
-                        <button
+                        <button data-ui-action="destructive"
                           type="button"
                           className={styles.revokeButton}
                           onClick={() => setConfirmRevokeId(inv.id)}
@@ -638,7 +638,7 @@ function UsersDashboardContent() {
             <div className={styles.errorContent}>
               <h2 className={styles.errorTitle}>Could not load users</h2>
               <p className={styles.errorText}>{usersError}</p>
-              <button
+              <button data-ui-action="secondary"
                 type="button"
                 onClick={() => loadUsers()}
                 className={styles.secondaryAction}

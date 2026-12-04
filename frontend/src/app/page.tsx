@@ -1,10 +1,12 @@
 import Link from "@/components/safe-link";
-import { Archive, ArrowUpRight, FlaskConical, Search, Telescope, type LucideIcon } from "lucide-react";
+import { Archive, ArrowUpRight, FlaskConical, MapPinned, Search, Telescope, type LucideIcon } from "lucide-react";
 import { BrutalHomeHero } from "@/components/brutal-home-hero";
 import { CategoryMarquee } from "@/components/category-marquee";
 import { CatalogueCard } from "@/components/catalogue-card";
 import { NeoAction } from "@/components/neo-action";
+import { HomepageMapPreview } from "@/components/visitor-map/visitor-map";
 import { mapPublicCategories } from "@/content/public-explore";
+import { listPublicMapEntries } from "@/lib/public-map-api";
 import { listPublicCategories, listRecentPublicRecords, publicAssetUrl, type PublicRecordSummary } from "@/lib/public-scientific-api";
 import styles from "./home.module.css";
 
@@ -39,14 +41,15 @@ function RecentRecordCard({ record, featured = false }: { record: PublicRecordSu
 }
 
 export default async function Home() {
-  const [publishedCategories, publishedRecords] = await Promise.allSettled([
-    listPublicCategories(), listRecentPublicRecords(),
+  const [publishedCategories, publishedRecords, mapResult] = await Promise.allSettled([
+    listPublicCategories(), listRecentPublicRecords(), listPublicMapEntries(5),
   ]);
   const categories = publishedCategories.status === "fulfilled"
     ? mapPublicCategories(publishedCategories.value).filter((category) => !category.parentSlug)
     : null;
   const recentRecords = publishedRecords.status === "fulfilled" ? publishedRecords.value : null;
   const [featuredRecord, ...otherRecords] = recentRecords ?? [];
+  const mapEntries = mapResult.status === "fulfilled" ? mapResult.value : null;
 
   return (
     <main className={styles.home} id="main-content" tabIndex={-1}>
@@ -79,12 +82,18 @@ export default async function Home() {
         <form action="/search"><label htmlFor="site-search">Record title, category or keyword</label><div><input id="site-search" name="q" maxLength={120} placeholder="Calcite, Cretaceous, fold…" /><button type="submit" data-ui-action="primary">Search</button></div></form>
       </section>
 
-      <section id="places" className={styles.fieldSection} aria-labelledby="visitor-previews-title">
+      <section id="places" className={styles.mapSection} aria-labelledby="homepage-map-title">
+        <ModuleBar icon={MapPinned} title="Geological Map" titleId="homepage-map-title" link={{ href: "/maps", label: "Explore the Map" }} />
+        {mapEntries ? <HomepageMapPreview entries={mapEntries.items} /> : (
+          <p className={styles.featureNotice}>The geological map is temporarily unavailable.</p>
+        )}
+      </section>
+
+      <section className={styles.fieldSection} aria-labelledby="visitor-previews-title">
         <ModuleBar icon={FlaskConical} title="Visitor previews" titleId="visitor-previews-title" />
         <p className={styles.featureNotice}>Research examples and features in development.</p>
         <ul className={styles.previewLinks}>
-          <li><Link href="/research">Research showcase</Link></li>
-          <li><Link href="/maps">Map project</Link></li>
+          <li><Link href="/research">Research library</Link></li>
           <li><Link href="/field">Field notes</Link></li>
           <li><Link href="/shop">Study shop</Link></li>
         </ul>

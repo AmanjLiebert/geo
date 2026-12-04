@@ -50,8 +50,8 @@
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "dotenv": "^18.0.3",
-    "firebase-admin": "^14.5.0",
-    "joi": "^18.2.9",
+    "firebase-admin": "^14.5.1",
+    "joi": "^18.3.2",
     "nestjs-pino": "^5.2.1",
     "pg": "^8.23.0",
     "pg-boss": "^11.1.2",
@@ -59,11 +59,13 @@
     "pino-http": "^11.0.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
-    "sharp": "^0.35.5",
+    "sharp": "^0.35.6",
     "typeorm": "^0.3.31"
   },
   "overrides": {
-    "uuid": "11.1.1"
+    "uuid": "11.1.1",
+    "cross-spawn": "^7.1.0",
+    "websocket-driver": "^0.8.2"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

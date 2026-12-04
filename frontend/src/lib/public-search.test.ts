@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { GET } from "@/app/search/suggestions/route";
 import { readPublicSearchFilters, searchPublicArchive } from "./public-search";
+import { listPublicResearch } from "./public-research-api";
 import { getPublicRecord, listPublicRecords, PublicScientificApiError, type PublicRecordDetail, type PublicRecordSummary } from "./public-scientific-api";
 
 vi.mock("./public-scientific-api", async (importOriginal) => ({
@@ -8,6 +9,8 @@ vi.mock("./public-scientific-api", async (importOriginal) => ({
   getPublicRecord: vi.fn(),
   listPublicRecords: vi.fn(),
 }));
+
+vi.mock("./public-research-api", () => ({ listPublicResearch: vi.fn() }));
 
 const record: PublicRecordSummary = {
   publicId: "c0e1423a-9417-471f-93df-ca262de9b7a0",
@@ -47,7 +50,20 @@ describe("public archive search", () => {
   it("distinguishes an unavailable catalogue from a truthful empty result", async () => {
     vi.mocked(listPublicRecords).mockRejectedValueOnce(new PublicScientificApiError("Unavailable", 503));
     const filters = readPublicSearchFilters(new URLSearchParams("q=limestone&type=record"));
-    expect(await searchPublicArchive(filters)).toEqual({ results: [], recordsUnavailable: true });
+    expect(await searchPublicArchive(filters)).toEqual({ results: [], recordsUnavailable: true, researchUnavailable: false });
+  });
+
+  it("uses published research in place of sample publications", async () => {
+    vi.mocked(listPublicResearch).mockResolvedValueOnce({ items: [{
+      publicId: record.publicId, title: "Limestone Research", researchType: "Field report",
+      author: "Test author", pageCount: 3, publishedAt: record.publishedAt!,
+    }], hasMore: false }).mockResolvedValueOnce({ items: [], hasMore: false });
+    const filters = readPublicSearchFilters(new URLSearchParams("q=Limestone&type=research"));
+    expect((await searchPublicArchive(filters)).results).toMatchObject([
+      { kind: "research", title: "Limestone Research", href: `/research/${record.publicId}` },
+    ]);
+    expect(listPublicResearch).toHaveBeenLastCalledWith("Limestone", 0);
+    expect((await searchPublicArchive({ ...filters, q: "folded landscapes" })).results).toEqual([]);
   });
 
   it("uses the same published search and a bounded response for header suggestions", async () => {

@@ -21,6 +21,7 @@ export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    readonly code?: string,
   ) {
     super(message);
   }
@@ -92,11 +93,13 @@ function readCookie(name: string): string | null {
 
 async function toApiError(response: Response): Promise<ApiError> {
   let message = "The request could not be completed.";
+  let code: string | undefined;
   try {
-    const body = (await response.json()) as { detail?: string; message?: string };
+    const body = (await response.json()) as { detail?: string; message?: string; code?: unknown };
     message = body.detail ?? body.message ?? message;
+    code = typeof body.code === "string" ? body.code : undefined;
   } catch {
     // Keep the safe generic message for non-JSON failures.
   }
-  return new ApiError(message, response.status);
+  return new ApiError(message, response.status, code);
 }

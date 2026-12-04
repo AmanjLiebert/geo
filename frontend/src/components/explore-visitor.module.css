@@ -170,18 +170,16 @@
 .directoryLink:hover { background: color-mix(in srgb, var(--limestone), var(--ochre) 22%); }
 .directoryLink:hover strong { text-decoration: underline; text-underline-offset: .2em; }
 
-.recordSequence .directoryLink {
+:root .recordSequence .directoryLink[data-ui-action="pagination"] {
   height: 100%;
-  border: var(--card-border);
-  border-radius: var(--card-radius);
-  box-shadow: var(--card-shadow);
-  background: var(--card-surface);
+  justify-content: flex-start;
+  text-align: start;
 }
-.categoryCard:hover, .recordSequence .directoryLink:hover {
+.recordSequence [data-ui-direction="next"] > svg { margin-inline-start: auto; }
+.categoryCard:hover {
   box-shadow: var(--card-shadow-hover);
 }
 .categoryCard:hover { background: color-mix(in srgb, var(--limestone), var(--fossil) 55%); }
-.recordSequence .directoryLink:hover { background: color-mix(in srgb, var(--limestone), var(--ochre) 22%); }
 
 .thumbnail {
   display: block;

@@ -7,7 +7,7 @@ import PrivacyPage from "./page";
 
 vi.mock("@/lib/about-api", () => ({ getPublishedAbout: vi.fn() }));
 
-afterEach(() => vi.resetAllMocks());
+afterEach(() => { vi.resetAllMocks(); vi.unstubAllEnvs(); });
 
 describe("public policies", () => {
   it("addresses a deletion request to the published project contact", async () => {
@@ -22,11 +22,19 @@ describe("public policies", () => {
   });
 
   it("shows the contact fallback if the published contact is unavailable", async () => {
+    vi.stubEnv("PRIVACY_CONTACT_EMAIL", "");
     const html = renderToStaticMarkup(await PrivacyPage());
-    expect(html).toContain('href="/about"');
+    expect(html).toContain("The privacy contact is temporarily unavailable.");
     expect(html).not.toContain("mailto:");
   });
 
+  it("keeps the deletion address available independently of About and explains submissions", async () => {
+    vi.stubEnv("PRIVACY_CONTACT_EMAIL", "privacy@example.test");
+    const html = renderToStaticMarkup(await PrivacyPage());
+    expect(html).toContain('href="mailto:privacy@example.test?subject=Geo-Kurdistan%20account%20deletion%20request"');
+    expect(html).toContain('id="research-submissions"');
+    expect(getPublishedAbout).not.toHaveBeenCalled();
+  });
   it("links from terms to privacy and collection credits", () => {
     const html = renderToStaticMarkup(<TermsPage />);
     expect(html).toContain('href="/privacy"');
